@@ -17,7 +17,6 @@ from finance_core import (
     add_expense_entry,
     add_income_entry,
     add_loan_entry,
-    build_salary_month_summary_text,
     current_ym,
     get_loan_due,
     get_salary_month_loan_payments,
@@ -28,6 +27,7 @@ from finance_core import (
 BG_DARK = get_color_from_hex("#12161F")
 FOOTER_BG = get_color_from_hex("#0D1017")
 MENU_BTN_BG = get_color_from_hex("#242D40")
+ROW_CARD_BG = get_color_from_hex("#19202E")
 PRIMARY_BTN = get_color_from_hex("#2563EB")
 SUCCESS_BTN = get_color_from_hex("#16A34A")
 BACK_BTN = get_color_from_hex("#374151")
@@ -165,7 +165,7 @@ class PieChartWidget(Widget):
     def _redraw(self, *_args):
         self.canvas.clear()
         total = sum(v for _, v, _ in self.slices)
-        diameter = min(self.width, self.height) - 12
+        diameter = min(self.width, self.height) - 10
         if diameter < 24:
             return
         cx = self.x + self.width / 2.0
@@ -206,21 +206,20 @@ class MenuScreen(Screen):
             font_size="19sp",
             color=TEXT_MAIN,
             bold=True,
-            height=30,
+            height=28,
             halign="center",
         )
         self.sub_lbl = make_label(
             f"Month: {current_ym()}  |  Records: {len(self.app_ref.items)}",
             font_size="12sp",
             color=TEXT_MUTED,
-            height=20,
+            height=18,
             halign="center",
         )
         outer.add_widget(header)
         outer.add_widget(self.sub_lbl)
 
-        # 1. Top Menu List (Serial 1 to 7)
-        menu_scroll = ScrollView(size_hint=(1, None), height=225)
+        menu_scroll = ScrollView(size_hint=(1, None), height=350)
         menu_box = GridLayout(cols=1, spacing=6, size_hint_y=None)
         menu_box.bind(minimum_height=menu_box.setter("height"))
 
@@ -235,7 +234,7 @@ class MenuScreen(Screen):
         ]
 
         for label_text, target_screen in menu_items:
-            b = make_button(label_text, bg_color=MENU_BTN_BG, height=38, bold=True)
+            b = make_button(label_text, bg_color=MENU_BTN_BG, height=42, bold=True)
             b.halign = "left"
             b.padding = [14, 0]
             b.bind(size=lambda inst, _val: setattr(inst, "text_size", (inst.width - 28, None)))
@@ -245,24 +244,39 @@ class MenuScreen(Screen):
         menu_scroll.add_widget(menu_box)
         outer.add_widget(menu_scroll)
 
-        # 2. Middle Pie Chart Section
-        chart_card = BoxLayout(orientation="horizontal", size_hint=(1, 1), padding=8, spacing=10)
-        set_bg(chart_card, get_color_from_hex("#19202E"))
+        chart_wrap = BoxLayout(orientation="vertical", size_hint=(1, 1))
+        chart_wrap.add_widget(BoxLayout(size_hint_y=1))
 
-        self.pie = PieChartWidget(size_hint=(0.48, 1))
-        legend_col = BoxLayout(orientation="vertical", size_hint=(0.52, 1), spacing=4)
+        chart_card = BoxLayout(
+            orientation="horizontal",
+            size_hint=(0.94, None),
+            height=135,
+            pos_hint={"center_x": 0.5},
+            padding=[10, 8, 10, 8],
+            spacing=12,
+        )
+        set_bg(chart_card, ROW_CARD_BG)
+
+        self.pie = PieChartWidget(size_hint=(0.45, 1))
+
+        legend_outer = BoxLayout(orientation="vertical", size_hint=(0.55, 1))
+        legend_outer.add_widget(BoxLayout(size_hint_y=1))
+
+        legend_col = BoxLayout(orientation="vertical", size_hint_y=None, spacing=3)
+        legend_col.bind(minimum_height=legend_col.setter("height"))
 
         self.chart_title = make_label(
             f"Outflow ({current_ym()})",
             font_size="13sp",
             color=TEXT_MAIN,
             bold=True,
-            height=22,
+            height=20,
+            halign="left",
         )
-        self.leg_exp = make_label("Expense: 0.0", font_size="12sp", color=CHART_COLORS[0], bold=True, height=20)
-        self.leg_lent = make_label("Lent: 0.0", font_size="12sp", color=CHART_COLORS[1], bold=True, height=20)
-        self.leg_dena = make_label("Dena Paid: 0.0", font_size="12sp", color=CHART_COLORS[2], bold=True, height=20)
-        self.leg_empty = make_label("", font_size="11.5sp", color=TEXT_MUTED, height=20)
+        self.leg_exp = make_label("[■] Expense : 0.0", font_size="11.5sp", color=CHART_COLORS[0], bold=True, height=18)
+        self.leg_lent = make_label("[■] Lent    : 0.0", font_size="11.5sp", color=CHART_COLORS[1], bold=True, height=18)
+        self.leg_dena = make_label("[■] Dena    : 0.0", font_size="11.5sp", color=CHART_COLORS[2], bold=True, height=18)
+        self.leg_empty = make_label("", font_size="11sp", color=TEXT_MUTED, height=18)
 
         legend_col.add_widget(self.chart_title)
         legend_col.add_widget(self.leg_exp)
@@ -270,11 +284,16 @@ class MenuScreen(Screen):
         legend_col.add_widget(self.leg_dena)
         legend_col.add_widget(self.leg_empty)
 
-        chart_card.add_widget(self.pie)
-        chart_card.add_widget(legend_col)
-        outer.add_widget(chart_card)
+        legend_outer.add_widget(legend_col)
+        legend_outer.add_widget(BoxLayout(size_hint_y=1))
 
-        # 3. Bottom Footer
+        chart_card.add_widget(self.pie)
+        chart_card.add_widget(legend_outer)
+
+        chart_wrap.add_widget(chart_card)
+        chart_wrap.add_widget(BoxLayout(size_hint_y=1))
+        outer.add_widget(chart_wrap)
+
         outer.add_widget(make_footer())
 
         self.add_widget(outer)
@@ -493,13 +512,49 @@ class PayLoanScreen(BaseActionScreen):
             self.set_status(str(exc), is_error=True)
 
 
+def make_markup_label(markup_text, font_size="12.5sp", pad_y=6):
+    lbl = Label(
+        text=markup_text,
+        markup=True,
+        font_size=font_size,
+        size_hint_y=None,
+        halign="left",
+        valign="top",
+    )
+    lbl.bind(
+        width=lambda inst, val: setattr(inst, "text_size", (val, None)),
+        texture_size=lambda inst, val: setattr(inst, "height", val[1] + pad_y),
+    )
+    return lbl
+
+
+def add_table_row(container, cells, col_hints, bg_color=ROW_CARD_BG, height=34):
+    row = BoxLayout(orientation="horizontal", size_hint_y=None, height=height, padding=[8, 4, 8, 4], spacing=6)
+    set_bg(row, bg_color)
+    for text_markup, hint_x, halign in zip(cells, col_hints, ["left"] * len(cells)):
+        lbl = Label(
+            text=text_markup,
+            markup=True,
+            font_size="11.5sp",
+            size_hint_x=hint_x,
+            halign=halign,
+            valign="middle",
+        )
+        lbl.bind(
+            width=lambda inst, val: setattr(inst, "text_size", (val, None)),
+            texture_size=lambda inst, val: setattr(row, "height", max(row.height, val[1] + 10)),
+        )
+        row.add_widget(lbl)
+    container.add_widget(row)
+
+
 class ReportScreen(Screen):
     def __init__(self, app_ref, mode, title_text, **kwargs):
         super().__init__(**kwargs)
         self.app_ref = app_ref
         self.mode = mode
 
-        root = BoxLayout(orientation="vertical", padding=[16, 14, 16, 6], spacing=10)
+        root = BoxLayout(orientation="vertical", padding=[14, 12, 14, 6], spacing=8)
         set_bg(root, BG_DARK)
 
         top_bar = BoxLayout(size_hint_y=None, height=44, spacing=10)
@@ -512,9 +567,9 @@ class ReportScreen(Screen):
         root.add_widget(top_bar)
 
         if self.mode == "summary":
-            ctrl = BoxLayout(size_hint_y=None, height=50, spacing=8)
-            self.month_in = make_input("YYYY-MM", default=current_ym(), height=50)
-            show_btn = make_button("Show", bg_color=PRIMARY_BTN, height=50)
+            ctrl = BoxLayout(size_hint_y=None, height=48, spacing=8)
+            self.month_in = make_input("YYYY-MM", default=current_ym(), height=48)
+            show_btn = make_button("Show", bg_color=PRIMARY_BTN, height=48)
             show_btn.size_hint_x = None
             show_btn.width = 100
             show_btn.bind(on_press=lambda _i: self.refresh_report())
@@ -522,43 +577,157 @@ class ReportScreen(Screen):
             ctrl.add_widget(show_btn)
             root.add_widget(ctrl)
 
-        self.report_lbl = Label(
-            text="",
-            font_size="14sp",
-            color=TEXT_MAIN,
-            size_hint_y=None,
-            halign="left",
-            valign="top",
-        )
-        self.report_lbl.bind(
-            width=lambda inst, val: setattr(inst, "text_size", (val, None)),
-            texture_size=lambda inst, val: setattr(inst, "height", val[1] + 24),
-        )
+        self.content_box = BoxLayout(orientation="vertical", spacing=6, size_hint_y=None)
+        self.content_box.bind(minimum_height=self.content_box.setter("height"))
 
         scroll = ScrollView(size_hint=(1, 1))
-        scroll.add_widget(self.report_lbl)
+        scroll.add_widget(self.content_box)
         root.add_widget(scroll)
         root.add_widget(make_footer())
         self.add_widget(root)
 
+    def _clear_content(self):
+        self.content_box.clear_widgets()
+
     def refresh_report(self):
+        self._clear_content()
+        items = self.app_ref.items
+
         if self.mode == "summary":
             ym = (self.month_in.text or "").strip() or current_ym()
-            self.report_lbl.text = build_salary_month_summary_text(self.app_ref.items, ym)
+            sal_items = [x for x in items if x.get("type") == "income" and (x.get("salary_for") or x.get("month")) == ym]
+            exp_items = [x for x in items if x.get("type") == "expense" and (x.get("salary_month") or x.get("month")) == ym]
+            lent_items = [x for x in items if x.get("type") == "lent" and (x.get("salary_month") or x.get("month")) == ym]
+            bor_items = [x for x in items if x.get("type") == "borrowed" and (x.get("month") or x.get("salary_month")) == ym]
+
+            sal_total = round(sum(float(x.get("amount", 0) or 0) for x in sal_items), 2)
+            exp_total = round(sum(float(x.get("amount", 0) or 0) for x in exp_items), 2)
+            lent_total = round(sum(float(x.get("amount", 0) or 0) for x in lent_items), 2)
+            bor_total = round(sum(float(x.get("amount", 0) or 0) for x in bor_items), 2)
+            dena_paid, dena_pay_rows = get_salary_month_loan_payments(items, ym, "borrowed")
+            paona_ret, paona_ret_rows = get_salary_month_loan_payments(items, ym, "lent")
+
+            outflow = round(exp_total + lent_total + dena_paid, 2)
+            rem_bal = round(sal_total - outflow, 2)
+            rem_color = "#4ADE80" if rem_bal >= 0 else "#F87171"
+
+            title_card = BoxLayout(orientation="vertical", size_hint_y=None, height=34, padding=[8, 4, 8, 4])
+            set_bg(title_card, get_color_from_hex("#1E293B"))
+            title_card.add_widget(
+                make_markup_label(f"[b][color=#FBBF24]SALARY MONTH SUMMARY ({ym})[/color][/b]", font_size="13sp", pad_y=2)
+            )
+            self.content_box.add_widget(title_card)
+
+            add_table_row(
+                self.content_box,
+                ["[b][color=#93C5FD]Metric[/color][/b]", "[b][color=#93C5FD]Amount[/color][/b]"],
+                [0.62, 0.38],
+                bg_color=get_color_from_hex("#1E293B"),
+                height=30,
+            )
+
+            rows = [
+                ("[color=#E5E7EB]Salary Received[/color]", f"[b][color=#4ADE80]{sal_total}[/color][/b] [color=#9CA3AF]({len(sal_items)})[/color]", ROW_CARD_BG),
+                ("[color=#E5E7EB]Expense[/color]", f"[b][color=#60A5FA]{exp_total}[/color][/b]", BG_DARK),
+                ("[color=#E5E7EB]Lent (Paona)[/color]", f"[b][color=#FBBF24]{lent_total}[/color][/b]", ROW_CARD_BG),
+                ("[color=#E5E7EB]Borrowed (Dena)[/color]", f"[b][color=#C084FC]{bor_total}[/color][/b]", BG_DARK),
+                ("[color=#E5E7EB]Dena Paid[/color]", f"[b][color=#F87171]{dena_paid}[/color][/b]", ROW_CARD_BG),
+                ("[color=#E5E7EB]Paona Returned[/color]", f"[b][color=#34D399]{paona_ret}[/color][/b]", BG_DARK),
+                ("[color=#E5E7EB]Total Outflow[/color]", f"[b][color=#FB923C]{outflow}[/color][/b]", ROW_CARD_BG),
+                ("[b][color=#F9FAFB]Remaining Balance[/color][/b]", f"[b][color={rem_color}]{rem_bal}[/color][/b]", get_color_from_hex("#1E293B")),
+            ]
+            for left_txt, right_txt, bg in rows:
+                add_table_row(self.content_box, [left_txt, right_txt], [0.56, 0.44], bg_color=bg, height=32)
+
+            if sal_items:
+                self.content_box.add_widget(make_markup_label("[b][color=#4ADE80]Salary Installments[/color][/b]", font_size="12.5sp", pad_y=2))
+                for s in sal_items:
+                    note_part = f" | {s['note']}" if s.get("note") else ""
+                    add_table_row(
+                        self.content_box,
+                        [
+                            f"[color=#F9FAFB]#{s['id']} {s['category']}[/color][color=#9CA3AF]{note_part}[/color]",
+                            f"[b][color=#4ADE80]{s['amount']}[/color][/b]",
+                        ],
+                        [0.68, 0.32],
+                        bg_color=ROW_CARD_BG,
+                        height=30,
+                    )
+
+            if dena_pay_rows:
+                self.content_box.add_widget(make_markup_label("[b][color=#F87171]Dena Payments (This Salary)[/color][/b]", font_size="12.5sp", pad_y=2))
+                for p in dena_pay_rows:
+                    add_table_row(
+                        self.content_box,
+                        [f"[color=#F9FAFB]Loan #{p['loan_id']} ({p['person']})[/color]", f"[b][color=#F87171]{p['amount']}[/color][/b]"],
+                        [0.68, 0.32],
+                        bg_color=ROW_CARD_BG,
+                        height=30,
+                    )
+
+            if paona_ret_rows:
+                self.content_box.add_widget(make_markup_label("[b][color=#34D399]Paona Returns (This Month)[/color][/b]", font_size="12.5sp", pad_y=2))
+                for r in paona_ret_rows:
+                    add_table_row(
+                        self.content_box,
+                        [f"[color=#F9FAFB]Loan #{r['loan_id']} ({r['person']})[/color]", f"[b][color=#34D399]{r['amount']}[/color][/b]"],
+                        [0.68, 0.32],
+                        bg_color=ROW_CARD_BG,
+                        height=30,
+                    )
+
         else:
-            if not self.app_ref.items:
-                self.report_lbl.text = "No records found yet."
+            if not items:
+                self.content_box.add_widget(make_markup_label("[color=#9CA3AF]No records found yet.[/color]"))
                 return
-            lines = ["=== ALL RECORDS ==="]
-            for x in self.app_ref.items:
-                extra = f" | Due: {get_loan_due(x)}" if x.get("type") in ["lent", "borrowed"] else ""
-                who = f" ({x['person']})" if x.get("person") else ""
-                note = f" | {x['note']}" if x.get("note") else ""
-                lines.append(
-                    f"#{x['id']} [{x['type']}] {x['category']}{who}: {x['amount']}{extra}{note}\n"
-                    f"   Created: {x.get('created_at')} | Updated: {x.get('updated_at')}"
+
+            add_table_row(
+                self.content_box,
+                [
+                    "[b][color=#93C5FD]ID / Type[/color][/b]",
+                    "[b][color=#93C5FD]Details[/color][/b]",
+                    "[b][color=#93C5FD]Amount[/color][/b]",
+                ],
+                [0.24, 0.50, 0.26],
+                bg_color=get_color_from_hex("#1E293B"),
+                height=32,
+            )
+
+            type_colors = {
+                "income": "#4ADE80",
+                "expense": "#60A5FA",
+                "lent": "#FBBF24",
+                "borrowed": "#C084FC",
+                "loan_payment": "#38BDF8",
+            }
+            type_tags = {
+                "income": "SAL",
+                "expense": "EXP",
+                "lent": "LNT",
+                "borrowed": "BRW",
+                "loan_payment": "PAY",
+            }
+
+            for idx, x in enumerate(items):
+                t = x.get("type", "")
+                t_col = type_colors.get(t, "#E5E7EB")
+                t_tag = type_tags.get(t, t.upper()[:3])
+                who = f" - {x['person']}" if x.get("person") else ""
+                note = f" ({x['note']})" if x.get("note") else ""
+                due_txt = f"\n[color=#F87171]Due: {get_loan_due(x)}[/color]" if t in ["lent", "borrowed"] else ""
+                bg = ROW_CARD_BG if idx % 2 == 0 else BG_DARK
+
+                add_table_row(
+                    self.content_box,
+                    [
+                        f"[b][color=#F9FAFB]#{x['id']}[/color][/b]\n[b][color={t_col}][{t_tag}][/color][/b]",
+                        f"[color=#F9FAFB]{x.get('category', '')}{who}[/color][color=#9CA3AF]{note}[/color]",
+                        f"[b][color={t_col}]{x.get('amount', 0)}[/color][/b]{due_txt}",
+                    ],
+                    [0.24, 0.50, 0.26],
+                    bg_color=bg,
+                    height=38,
                 )
-            self.report_lbl.text = "\n".join(lines)
 
 
 class FinanceMobileApp(App):
