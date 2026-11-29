@@ -1,7 +1,7 @@
 [app]
 
 # (str) Title of your application
-title = Finance Loan Tracker
+title = ASR Finance
 
 # (str) Package name
 package.name = financetracker

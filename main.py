@@ -112,11 +112,12 @@ def make_footer():
 
     name_lbl = Label(
         text=(
+            "[b][color=#38BDF8][ASR][/color][/b] "
             "[color=#9CA3AF]Design & Developed By: [/color]"
             "[b][color=#FBBF24]Md. Ariful Islam Srabon[/color][/b]"
         ),
         markup=True,
-        font_size="12sp",
+        font_size="11.5sp",
         size_hint_y=None,
         height=22,
         halign="center",
@@ -212,7 +213,7 @@ class MenuScreen(Screen):
         set_bg(outer, BG_DARK)
 
         header = make_label(
-            "FINANCE",
+            "ASR FINANCE",
             font_size="19sp",
             color=TEXT_MAIN,
             bold=True,
@@ -220,8 +221,8 @@ class MenuScreen(Screen):
             halign="center",
         )
         self.sub_lbl = make_label(
-            f"Chart Month: {self.selected_ym}  |  Records: {len(self.app_ref.items)}",
-            font_size="11.5sp",
+            f"Ariful Islam Srabon Finance | Salary & Loan Tracker ({self.selected_ym})",
+            font_size="10.5sp",
             color=TEXT_MUTED,
             height=18,
             halign="center",
@@ -334,7 +335,7 @@ class MenuScreen(Screen):
             self.ym_input.text = self.selected_ym
 
         ym = self.selected_ym or current_ym()
-        self.sub_lbl.text = f"Chart Month: {ym}  |  Records: {len(items)}"
+        self.sub_lbl.text = f"Ariful Islam Srabon Finance | Salary & Loan Tracker ({ym})"
         self.chart_title.text = f"Outflow ({ym})"
 
         exp_total = round(
@@ -764,7 +765,7 @@ class ReportScreen(Screen):
 
 class FinanceMobileApp(App):
     def build(self):
-        self.title = "Finance"
+        self.title = "ASR Finance"
         Window.clearcolor = BG_DARK
         self.data_file = Path(self.user_data_dir) / "finance_data.json"
         self.items = load_data(self.data_file)
