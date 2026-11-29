@@ -1,7 +1,8 @@
 from pathlib import Path
+
 from kivy.app import App
 from kivy.core.window import Window
-from kivy.graphics import Color, Rectangle
+from kivy.graphics import Color, Ellipse, Rectangle
 from kivy.uix.boxlayout import BoxLayout
 from kivy.uix.button import Button
 from kivy.uix.gridlayout import GridLayout
@@ -9,6 +10,7 @@ from kivy.uix.label import Label
 from kivy.uix.screenmanager import Screen, ScreenManager
 from kivy.uix.scrollview import ScrollView
 from kivy.uix.textinput import TextInput
+from kivy.uix.widget import Widget
 from kivy.utils import get_color_from_hex
 
 from finance_core import (
@@ -18,11 +20,13 @@ from finance_core import (
     build_salary_month_summary_text,
     current_ym,
     get_loan_due,
+    get_salary_month_loan_payments,
     load_data,
     record_loan_payment,
 )
 
 BG_DARK = get_color_from_hex("#12161F")
+FOOTER_BG = get_color_from_hex("#0D1017")
 MENU_BTN_BG = get_color_from_hex("#242D40")
 PRIMARY_BTN = get_color_from_hex("#2563EB")
 SUCCESS_BTN = get_color_from_hex("#16A34A")
@@ -31,6 +35,12 @@ TEXT_MAIN = get_color_from_hex("#F9FAFB")
 TEXT_MUTED = get_color_from_hex("#9CA3AF")
 ERR_COLOR = get_color_from_hex("#F87171")
 OK_COLOR = get_color_from_hex("#4ADE80")
+
+CHART_COLORS = [
+    get_color_from_hex("#3B82F6"),  # Expense - Blue
+    get_color_from_hex("#F59E0B"),  # Lent - Amber
+    get_color_from_hex("#EF4444"),  # Dena Paid - Red
+]
 
 
 def set_bg(widget, color):
@@ -61,7 +71,7 @@ def make_label(text="", font_size="15sp", color=TEXT_MAIN, bold=False, height=36
 
 
 def make_input(hint="", default="", input_filter=None, height=50):
-    ti = TextInput(
+    return TextInput(
         text=default,
         hint_text=hint,
         input_filter=input_filter,
@@ -75,21 +85,112 @@ def make_input(hint="", default="", input_filter=None, height=50):
         hint_text_color=TEXT_MUTED,
         cursor_color=TEXT_MAIN,
     )
-    return ti
 
 
-def make_button(text, bg_color=PRIMARY_BTN, height=48, bold=True):
-    btn = Button(
+def make_button(text, bg_color=PRIMARY_BTN, height=44, bold=True):
+    return Button(
         text=text,
         size_hint_y=None,
         height=height,
         bold=bold,
-        font_size="15sp",
+        font_size="14sp",
         background_normal="",
         background_color=bg_color,
         color=TEXT_MAIN,
     )
-    return btn
+
+
+def make_footer():
+    footer = BoxLayout(
+        orientation="vertical",
+        size_hint_y=None,
+        height=72,
+        padding=[10, 6, 10, 6],
+        spacing=2,
+    )
+    set_bg(footer, FOOTER_BG)
+
+    name_lbl = Label(
+        text=(
+            "[color=#9CA3AF]Design & Developed By: [/color]"
+            "[b][color=#FBBF24]Md. Ariful Islam Srabon[/color][/b]"
+        ),
+        markup=True,
+        font_size="12sp",
+        size_hint_y=None,
+        height=22,
+        halign="center",
+        valign="middle",
+    )
+    name_lbl.bind(width=lambda inst, val: setattr(inst, "text_size", (val, None)))
+
+    mobile_lbl = Label(
+        text="[color=#9CA3AF]Mobile: [/color][color=#38BDF8]01920869772[/color]",
+        markup=True,
+        font_size="11.5sp",
+        size_hint_y=None,
+        height=19,
+        halign="center",
+        valign="middle",
+    )
+    mobile_lbl.bind(width=lambda inst, val: setattr(inst, "text_size", (val, None)))
+
+    email_lbl = Label(
+        text="[color=#9CA3AF]Email: [/color][color=#34D399]arif.arifulislamsrabon@gmail.com[/color]",
+        markup=True,
+        font_size="11.5sp",
+        size_hint_y=None,
+        height=19,
+        halign="center",
+        valign="middle",
+    )
+    email_lbl.bind(width=lambda inst, val: setattr(inst, "text_size", (val, None)))
+
+    footer.add_widget(name_lbl)
+    footer.add_widget(mobile_lbl)
+    footer.add_widget(email_lbl)
+    return footer
+
+
+class PieChartWidget(Widget):
+    def __init__(self, **kwargs):
+        super().__init__(**kwargs)
+        self.slices = []
+        self.bind(pos=self._redraw, size=self._redraw)
+
+    def set_data(self, slices):
+        self.slices = [(lbl, float(val), col) for lbl, val, col in slices if float(val or 0) > 0]
+        self._redraw()
+
+    def _redraw(self, *_args):
+        self.canvas.clear()
+        total = sum(v for _, v, _ in self.slices)
+        diameter = min(self.width, self.height) - 12
+        if diameter < 24:
+            return
+        cx = self.x + self.width / 2.0
+        cy = self.y + self.height / 2.0
+        ex = cx - diameter / 2.0
+        ey = cy - diameter / 2.0
+
+        with self.canvas:
+            if total <= 0 or not self.slices:
+                Color(0.22, 0.26, 0.34, 1)
+                Ellipse(pos=(ex, ey), size=(diameter, diameter))
+                return
+
+            angle_start = 90.0
+            for _lbl, val, col in self.slices:
+                sweep = (val / total) * 360.0
+                angle_end = angle_start - sweep
+                Color(*col)
+                Ellipse(
+                    pos=(ex, ey),
+                    size=(diameter, diameter),
+                    angle_start=angle_end,
+                    angle_end=angle_start,
+                )
+                angle_start = angle_end
 
 
 class MenuScreen(Screen):
@@ -97,32 +198,30 @@ class MenuScreen(Screen):
         super().__init__(**kwargs)
         self.app_ref = app_ref
 
-        outer = BoxLayout(orientation="vertical", padding=18, spacing=12)
+        outer = BoxLayout(orientation="vertical", padding=[14, 10, 14, 6], spacing=8)
         set_bg(outer, BG_DARK)
 
         header = make_label(
             "FINANCE",
-            font_size="20sp",
+            font_size="19sp",
             color=TEXT_MAIN,
             bold=True,
-            height=42,
+            height=30,
             halign="center",
         )
         self.sub_lbl = make_label(
             f"Month: {current_ym()}  |  Records: {len(self.app_ref.items)}",
-            font_size="13sp",
+            font_size="12sp",
             color=TEXT_MUTED,
-            height=28,
+            height=20,
             halign="center",
         )
         outer.add_widget(header)
         outer.add_widget(self.sub_lbl)
 
-        center_wrap = BoxLayout(orientation="vertical", size_hint=(1, 1))
-        center_wrap.add_widget(BoxLayout(size_hint_y=0.1))
-
-        menu_box = GridLayout(cols=1, spacing=10, size_hint=(0.92, None))
-        menu_box.pos_hint = {"center_x": 0.5}
+        # 1. Top Menu List (Serial 1 to 7)
+        menu_scroll = ScrollView(size_hint=(1, None), height=225)
+        menu_box = GridLayout(cols=1, spacing=6, size_hint_y=None)
         menu_box.bind(minimum_height=menu_box.setter("height"))
 
         menu_items = [
@@ -136,21 +235,86 @@ class MenuScreen(Screen):
         ]
 
         for label_text, target_screen in menu_items:
-            b = make_button(label_text, bg_color=MENU_BTN_BG, height=48, bold=True)
+            b = make_button(label_text, bg_color=MENU_BTN_BG, height=38, bold=True)
             b.halign = "left"
-            b.padding = [16, 0]
-            b.bind(size=lambda inst, _val: setattr(inst, "text_size", (inst.width - 32, None)))
+            b.padding = [14, 0]
+            b.bind(size=lambda inst, _val: setattr(inst, "text_size", (inst.width - 28, None)))
             b.bind(on_press=lambda _inst, scr=target_screen: self.app_ref.open_screen(scr))
             menu_box.add_widget(b)
 
-        center_wrap.add_widget(menu_box)
-        center_wrap.add_widget(BoxLayout(size_hint_y=0.15))
-        outer.add_widget(center_wrap)
+        menu_scroll.add_widget(menu_box)
+        outer.add_widget(menu_scroll)
+
+        # 2. Middle Pie Chart Section
+        chart_card = BoxLayout(orientation="horizontal", size_hint=(1, 1), padding=8, spacing=10)
+        set_bg(chart_card, get_color_from_hex("#19202E"))
+
+        self.pie = PieChartWidget(size_hint=(0.48, 1))
+        legend_col = BoxLayout(orientation="vertical", size_hint=(0.52, 1), spacing=4)
+
+        self.chart_title = make_label(
+            f"Outflow ({current_ym()})",
+            font_size="13sp",
+            color=TEXT_MAIN,
+            bold=True,
+            height=22,
+        )
+        self.leg_exp = make_label("Expense: 0.0", font_size="12sp", color=CHART_COLORS[0], bold=True, height=20)
+        self.leg_lent = make_label("Lent: 0.0", font_size="12sp", color=CHART_COLORS[1], bold=True, height=20)
+        self.leg_dena = make_label("Dena Paid: 0.0", font_size="12sp", color=CHART_COLORS[2], bold=True, height=20)
+        self.leg_empty = make_label("", font_size="11.5sp", color=TEXT_MUTED, height=20)
+
+        legend_col.add_widget(self.chart_title)
+        legend_col.add_widget(self.leg_exp)
+        legend_col.add_widget(self.leg_lent)
+        legend_col.add_widget(self.leg_dena)
+        legend_col.add_widget(self.leg_empty)
+
+        chart_card.add_widget(self.pie)
+        chart_card.add_widget(legend_col)
+        outer.add_widget(chart_card)
+
+        # 3. Bottom Footer
+        outer.add_widget(make_footer())
 
         self.add_widget(outer)
+        self.refresh_meta()
 
     def refresh_meta(self):
-        self.sub_lbl.text = f"Month: {current_ym()}  |  Records: {len(self.app_ref.items)}"
+        ym = current_ym()
+        items = self.app_ref.items
+        self.sub_lbl.text = f"Month: {ym}  |  Records: {len(items)}"
+        self.chart_title.text = f"Outflow ({ym})"
+
+        exp_total = round(
+            sum(
+                float(x.get("amount", 0) or 0)
+                for x in items
+                if x.get("type") == "expense" and (x.get("salary_month") or x.get("month")) == ym
+            ),
+            2,
+        )
+        lent_total = round(
+            sum(
+                float(x.get("amount", 0) or 0)
+                for x in items
+                if x.get("type") == "lent" and (x.get("salary_month") or x.get("month")) == ym
+            ),
+            2,
+        )
+        dena_paid, _ = get_salary_month_loan_payments(items, ym, "borrowed")
+
+        self.leg_exp.text = f"[■] Expense : {exp_total}"
+        self.leg_lent.text = f"[■] Lent    : {lent_total}"
+        self.leg_dena.text = f"[■] Dena    : {dena_paid}"
+
+        slices = [
+            ("Expense", exp_total, CHART_COLORS[0]),
+            ("Lent", lent_total, CHART_COLORS[1]),
+            ("Dena Paid", dena_paid, CHART_COLORS[2]),
+        ]
+        self.pie.set_data(slices)
+        self.leg_empty.text = "No outflow data" if (exp_total + lent_total + dena_paid) <= 0 else ""
 
 
 class BaseActionScreen(Screen):
@@ -158,7 +322,7 @@ class BaseActionScreen(Screen):
         super().__init__(**kwargs)
         self.app_ref = app_ref
 
-        self.root_col = BoxLayout(orientation="vertical", padding=16, spacing=10)
+        self.root_col = BoxLayout(orientation="vertical", padding=[16, 14, 16, 6], spacing=10)
         set_bg(self.root_col, BG_DARK)
 
         top_bar = BoxLayout(size_hint_y=None, height=44, spacing=10)
@@ -180,6 +344,7 @@ class BaseActionScreen(Screen):
         self.root_col.add_widget(self.form_box)
 
         self.root_col.add_widget(BoxLayout(size_hint=(1, 1)))
+        self.root_col.add_widget(make_footer())
         self.add_widget(self.root_col)
 
     def set_status(self, text, is_error=False):
@@ -205,7 +370,7 @@ class SalaryScreen(BaseActionScreen):
         self.sal_for_in = make_input("Salary For Month YYYY-MM", default=current_ym())
         self.rec_date_in = make_input("Received Date YYYY-MM-DD (optional)")
         self.note_in = make_input("Note (optional, e.g., Late / 1st Half)")
-        save_btn = make_button("Save Salary", bg_color=SUCCESS_BTN)
+        save_btn = make_button("Save Salary", bg_color=SUCCESS_BTN, height=48)
         save_btn.bind(on_press=self.on_save)
 
         for w in [self.amount_in, self.cat_in, self.sal_for_in, self.rec_date_in, self.note_in, save_btn]:
@@ -237,7 +402,7 @@ class ExpenseScreen(BaseActionScreen):
         self.cat_in = make_input("Category (e.g., Food, Rent, Transport)")
         self.sal_month_in = make_input("Salary Month YYYY-MM (Required)", default=current_ym())
         self.note_in = make_input("Note (optional)")
-        save_btn = make_button("Save Expense", bg_color=PRIMARY_BTN)
+        save_btn = make_button("Save Expense", bg_color=PRIMARY_BTN, height=48)
         save_btn.bind(on_press=self.on_save)
 
         for w in [self.amount_in, self.cat_in, self.sal_month_in, self.note_in, save_btn]:
@@ -270,7 +435,7 @@ class LoanScreen(BaseActionScreen):
         self.amount_in = make_input("Amount (e.g., 1000)", input_filter="float")
         self.sal_month_in = make_input("Salary Month YYYY-MM (Required)", default=current_ym())
         self.note_in = make_input("Note (optional)")
-        save_btn = make_button("Save Entry", bg_color=PRIMARY_BTN)
+        save_btn = make_button("Save Entry", bg_color=PRIMARY_BTN, height=48)
         save_btn.bind(on_press=self.on_save)
 
         for w in [self.person_in, self.amount_in, self.sal_month_in, self.note_in, save_btn]:
@@ -302,7 +467,7 @@ class PayLoanScreen(BaseActionScreen):
         self.loan_id_in = make_input("Loan ID (e.g., 1)", input_filter="int")
         self.amount_in = make_input("Payment Amount", input_filter="float")
         self.sal_month_in = make_input("Salary Month YYYY-MM (Required)", default=current_ym())
-        pay_btn = make_button("Record Payment", bg_color=SUCCESS_BTN)
+        pay_btn = make_button("Record Payment", bg_color=SUCCESS_BTN, height=48)
         pay_btn.bind(on_press=self.on_pay)
 
         for w in [self.loan_id_in, self.amount_in, self.sal_month_in, pay_btn]:
@@ -334,7 +499,7 @@ class ReportScreen(Screen):
         self.app_ref = app_ref
         self.mode = mode
 
-        root = BoxLayout(orientation="vertical", padding=16, spacing=10)
+        root = BoxLayout(orientation="vertical", padding=[16, 14, 16, 6], spacing=10)
         set_bg(root, BG_DARK)
 
         top_bar = BoxLayout(size_hint_y=None, height=44, spacing=10)
@@ -373,6 +538,7 @@ class ReportScreen(Screen):
         scroll = ScrollView(size_hint=(1, 1))
         scroll.add_widget(self.report_lbl)
         root.add_widget(scroll)
+        root.add_widget(make_footer())
         self.add_widget(root)
 
     def refresh_report(self):
