@@ -23,7 +23,6 @@ from finance_core import (
 )
 
 BG_DARK = get_color_from_hex("#12161F")
-CARD_BG = get_color_from_hex("#1C2230")
 MENU_BTN_BG = get_color_from_hex("#242D40")
 PRIMARY_BTN = get_color_from_hex("#2563EB")
 SUCCESS_BTN = get_color_from_hex("#16A34A")
@@ -61,15 +60,16 @@ def make_label(text="", font_size="15sp", color=TEXT_MAIN, bold=False, height=36
     return lbl
 
 
-def make_input(hint="", default="", input_filter=None, height=46):
+def make_input(hint="", default="", input_filter=None, height=50):
     ti = TextInput(
         text=default,
         hint_text=hint,
         input_filter=input_filter,
         multiline=False,
+        font_size="15sp",
         size_hint_y=None,
         height=height,
-        padding=[12, 12, 12, 12],
+        padding=[12, 10, 12, 10],
         background_color=get_color_from_hex("#1F2937"),
         foreground_color=TEXT_MAIN,
         hint_text_color=TEXT_MUTED,
@@ -101,7 +101,7 @@ class MenuScreen(Screen):
         set_bg(outer, BG_DARK)
 
         header = make_label(
-            "FINANCE & LOAN TRACKER",
+            "FINANCE",
             font_size="20sp",
             color=TEXT_MAIN,
             bold=True,
@@ -119,20 +119,20 @@ class MenuScreen(Screen):
         outer.add_widget(self.sub_lbl)
 
         center_wrap = BoxLayout(orientation="vertical", size_hint=(1, 1))
-        center_wrap.add_widget(BoxLayout(size_hint_y=0.12))
+        center_wrap.add_widget(BoxLayout(size_hint_y=0.1))
 
         menu_box = GridLayout(cols=1, spacing=10, size_hint=(0.92, None))
         menu_box.pos_hint = {"center_x": 0.5}
         menu_box.bind(minimum_height=menu_box.setter("height"))
 
         menu_items = [
-            ("1.  [💵]  Add Salary", "salary"),
-            ("2.  [🧾]  Add Expense", "expense"),
-            ("3.  [🤝]  Add Lent (Paona)", "lent"),
-            ("4.  [📥]  Add Borrow (Dena)", "borrowed"),
-            ("5.  [💳]  Pay / Settle Loan", "pay_loan"),
-            ("6.  [📊]  Month Summary Report", "summary"),
-            ("7.  [📋]  All Records & Due Loans", "records"),
+            ("1.  [SAL]  Add Salary", "salary"),
+            ("2.  [EXP]  Add Expense", "expense"),
+            ("3.  [LNT]  Add Lent (Paona)", "lent"),
+            ("4.  [BRW]  Add Borrow (Dena)", "borrowed"),
+            ("5.  [PAY]  Pay / Settle Loan", "pay_loan"),
+            ("6.  [SUM]  Month Summary Report", "summary"),
+            ("7.  [ALL]  All Records & Due Loans", "records"),
         ]
 
         for label_text, target_screen in menu_items:
@@ -144,7 +144,7 @@ class MenuScreen(Screen):
             menu_box.add_widget(b)
 
         center_wrap.add_widget(menu_box)
-        center_wrap.add_widget(BoxLayout(size_hint_y=0.18))
+        center_wrap.add_widget(BoxLayout(size_hint_y=0.15))
         outer.add_widget(center_wrap)
 
         self.add_widget(outer)
@@ -162,7 +162,7 @@ class BaseActionScreen(Screen):
         set_bg(self.root_col, BG_DARK)
 
         top_bar = BoxLayout(size_hint_y=None, height=44, spacing=10)
-        back_btn = make_button("← Menu", bg_color=BACK_BTN, height=42, bold=True)
+        back_btn = make_button("<- Menu", bg_color=BACK_BTN, height=42, bold=True)
         back_btn.size_hint_x = None
         back_btn.width = 105
         back_btn.bind(on_press=lambda _i: self.app_ref.open_screen("menu"))
@@ -338,7 +338,7 @@ class ReportScreen(Screen):
         set_bg(root, BG_DARK)
 
         top_bar = BoxLayout(size_hint_y=None, height=44, spacing=10)
-        back_btn = make_button("← Menu", bg_color=BACK_BTN, height=42, bold=True)
+        back_btn = make_button("<- Menu", bg_color=BACK_BTN, height=42, bold=True)
         back_btn.size_hint_x = None
         back_btn.width = 105
         back_btn.bind(on_press=lambda _i: self.app_ref.open_screen("menu"))
@@ -347,9 +347,9 @@ class ReportScreen(Screen):
         root.add_widget(top_bar)
 
         if self.mode == "summary":
-            ctrl = BoxLayout(size_hint_y=None, height=46, spacing=8)
-            self.month_in = make_input("YYYY-MM", default=current_ym(), height=46)
-            show_btn = make_button("Show", bg_color=PRIMARY_BTN, height=46)
+            ctrl = BoxLayout(size_hint_y=None, height=50, spacing=8)
+            self.month_in = make_input("YYYY-MM", default=current_ym(), height=50)
+            show_btn = make_button("Show", bg_color=PRIMARY_BTN, height=50)
             show_btn.size_hint_x = None
             show_btn.width = 100
             show_btn.bind(on_press=lambda _i: self.refresh_report())
@@ -397,7 +397,7 @@ class ReportScreen(Screen):
 
 class FinanceMobileApp(App):
     def build(self):
-        self.title = "Finance Loan Tracker"
+        self.title = "Finance"
         Window.clearcolor = BG_DARK
         self.data_file = Path(self.user_data_dir) / "finance_data.json"
         self.items = load_data(self.data_file)
