@@ -447,11 +447,11 @@ class MenuScreen(Screen):
 
 
 class BaseActionScreen(Screen):
-    def __init__(self, app_ref, title_text, **kwargs):
+    def __init__(self, app_ref, title_text, with_bottom_spacer=True, **kwargs):
         super().__init__(**kwargs)
         self.app_ref = app_ref
 
-        self.root_col = BoxLayout(orientation="vertical", padding=[16, 14, 16, 6], spacing=10)
+        self.root_col = BoxLayout(orientation="vertical", padding=[16, 12, 16, 4], spacing=8)
         set_bg(self.root_col, BG_DARK)
 
         top_bar = BoxLayout(size_hint_y=None, height=44, spacing=10)
@@ -465,15 +465,19 @@ class BaseActionScreen(Screen):
         top_bar.add_widget(title_lbl)
         self.root_col.add_widget(top_bar)
 
-        self.msg_lbl = make_label("", font_size="13sp", color=OK_COLOR, height=34)
+        self.msg_lbl = make_label("", font_size="12.5sp", color=OK_COLOR, height=30)
         self.root_col.add_widget(self.msg_lbl)
 
-        self.form_box = BoxLayout(orientation="vertical", spacing=10, size_hint_y=None)
+        self.form_box = BoxLayout(orientation="vertical", spacing=8, size_hint_y=None)
         self.form_box.bind(minimum_height=self.form_box.setter("height"))
         self.root_col.add_widget(self.form_box)
 
-        self.root_col.add_widget(BoxLayout(size_hint=(1, 1)))
-        self.root_col.add_widget(make_footer())
+        if with_bottom_spacer:
+            self.root_col.add_widget(BoxLayout(size_hint=(1, 1)))
+
+        self.footer_slot = BoxLayout(orientation="vertical", size_hint_y=None, height=64)
+        self.footer_slot.add_widget(make_footer())
+        self.root_col.add_widget(self.footer_slot)
         self.add_widget(self.root_col)
 
     def set_status(self, text, is_error=False):
@@ -590,38 +594,6 @@ class LoanScreen(BaseActionScreen):
             self.set_status(str(exc), is_error=True)
 
 
-class PayLoanScreen(BaseActionScreen):
-    def __init__(self, app_ref, **kwargs):
-        super().__init__(app_ref, "5. Pay / Settle Loan", **kwargs)
-        self.loan_id_in = make_input("Loan ID (e.g., 1)", input_filter="int")
-        self.amount_in = make_input("Payment Amount", input_filter="float")
-        self.sal_month_in = make_input("Salary Month YYYY-MM (Required)", default=current_ym())
-        pay_btn = make_button("Record Payment", bg_color=SUCCESS_BTN, height=48)
-        pay_btn.bind(on_press=self.on_pay)
-
-        for w in [self.loan_id_in, self.amount_in, self.sal_month_in, pay_btn]:
-            self.form_box.add_widget(w)
-
-    def on_pay(self, _inst):
-        try:
-            raw_id = (self.loan_id_in.text or "").strip()
-            if not raw_id:
-                raise ValueError("Please enter a valid Loan ID.")
-            amt = self.parse_positive_amount(self.amount_in.text)
-            loan = record_loan_payment(
-                data_file=self.app_ref.data_file,
-                items=self.app_ref.items,
-                loan_id=int(raw_id),
-                pay_amount=amt,
-                salary_month=self.sal_month_in.text,
-            )
-            self.loan_id_in.text = ""
-            self.amount_in.text = ""
-            self.set_status(f"Updated Loan #{loan['id']} ({loan['person']}) | Due: {get_loan_due(loan)}")
-        except Exception as exc:
-            self.set_status(str(exc), is_error=True)
-
-
 def make_markup_label(markup_text, font_size="12.5sp", pad_y=6):
     lbl = Label(
         text=markup_text,
@@ -656,6 +628,100 @@ def add_table_row(container, cells, col_hints, bg_color=ROW_CARD_BG, height=34):
         )
         row.add_widget(lbl)
     container.add_widget(row)
+
+
+class PayLoanScreen(BaseActionScreen):
+    def __init__(self, app_ref, **kwargs):
+        super().__init__(app_ref, "5. Pay / Settle Loan", with_bottom_spacer=False, **kwargs)
+        self.loan_id_in = make_input("Loan ID (e.g., 1)", input_filter="int", height=44)
+        self.amount_in = make_input("Payment Amount", input_filter="float", height=44)
+        self.sal_month_in = make_input("Salary Month YYYY-MM (Required)", default=current_ym(), height=44)
+        pay_btn = make_button("Record Payment", bg_color=SUCCESS_BTN, height=44)
+        pay_btn.bind(on_press=self.on_pay)
+
+        for w in [self.loan_id_in, self.amount_in, self.sal_month_in, pay_btn]:
+            self.form_box.add_widget(w)
+
+        list_hdr = make_label(
+            "All Loans (LNT & BRW) — Tap Loan ID above to settle",
+            font_size="12sp",
+            color="#FBBF24",
+            bold=True,
+            height=24,
+        )
+        self.root_col.remove_widget(self.footer_slot)
+        self.root_col.add_widget(list_hdr)
+
+        self.loans_box = BoxLayout(orientation="vertical", spacing=5, size_hint_y=None)
+        self.loans_box.bind(minimum_height=self.loans_box.setter("height"))
+
+        loans_scroll = ScrollView(size_hint=(1, 1))
+        loans_scroll.add_widget(self.loans_box)
+        self.root_col.add_widget(loans_scroll)
+        self.root_col.add_widget(self.footer_slot)
+
+    def refresh_loans(self):
+        self.loans_box.clear_widgets()
+        loan_items = [x for x in (self.app_ref.items or []) if x.get("type") in ["lent", "borrowed"]]
+        if not loan_items:
+            self.loans_box.add_widget(make_markup_label("[color=#9CA3AF]No LNT or BRW records found.[/color]"))
+            return
+
+        add_table_row(
+            self.loans_box,
+            [
+                "[b][color=#93C5FD]ID / Type[/color][/b]",
+                "[b][color=#93C5FD]Person & Note[/color][/b]",
+                "[b][color=#93C5FD]Amt / Due[/color][/b]",
+            ],
+            [0.24, 0.48, 0.28],
+            bg_color=get_color_from_hex("#1E293B"),
+            height=30,
+        )
+
+        for idx, x in enumerate(loan_items):
+            t = x.get("type")
+            is_lent = t == "lent"
+            tag = "[LNT]" if is_lent else "[BRW]"
+            col = "#FBBF24" if is_lent else "#C084FC"
+            person = x.get("person") or "Unknown"
+            note = f" ({x['note']})" if x.get("note") else ""
+            amt = x.get("amount", 0)
+            due = get_loan_due(x)
+            due_col = "#F87171" if float(due or 0) > 0 else "#4ADE80"
+            bg = ROW_CARD_BG if idx % 2 == 0 else BG_DARK
+
+            add_table_row(
+                self.loans_box,
+                [
+                    f"[b][color=#F9FAFB]#{x['id']}[/color][/b] [b][color={col}]{tag}[/color][/b]",
+                    f"[color=#F9FAFB]{person}[/color][color=#9CA3AF]{note}[/color]",
+                    f"[b][color={col}]{amt}[/color][/b]\n[color={due_col}]Due: {due}[/color]",
+                ],
+                [0.24, 0.48, 0.28],
+                bg_color=bg,
+                height=38,
+            )
+
+    def on_pay(self, _inst):
+        try:
+            raw_id = (self.loan_id_in.text or "").strip()
+            if not raw_id:
+                raise ValueError("Please enter a valid Loan ID.")
+            amt = self.parse_positive_amount(self.amount_in.text)
+            loan = record_loan_payment(
+                data_file=self.app_ref.data_file,
+                items=self.app_ref.items,
+                loan_id=int(raw_id),
+                pay_amount=amt,
+                salary_month=self.sal_month_in.text,
+            )
+            self.loan_id_in.text = ""
+            self.amount_in.text = ""
+            self.set_status(f"Updated Loan #{loan['id']} ({loan['person']}) | Due: {get_loan_due(loan)}")
+            self.refresh_loans()
+        except Exception as exc:
+            self.set_status(str(exc), is_error=True)
 
 
 class ReportScreen(Screen):
@@ -851,15 +917,16 @@ class FinanceMobileApp(App):
         self.menu_screen = MenuScreen(self, name="menu")
         self.summary_screen = ReportScreen(self, "summary", "6. Month Summary", name="summary")
         self.records_screen = ReportScreen(self, "records", "7. All Records", name="records")
+        self.pay_loan_screen = PayLoanScreen(self, name="pay_loan")
 
         self.sm.add_widget(self.menu_screen)
         self.sm.add_widget(self.summary_screen)
         self.sm.add_widget(self.records_screen)
+        self.sm.add_widget(self.pay_loan_screen)
         self.sm.add_widget(SalaryScreen(self, name="salary"))
         self.sm.add_widget(ExpenseScreen(self, name="expense"))
         self.sm.add_widget(LoanScreen(self, "lent", "3. Add Lent (Paona)", name="lent"))
         self.sm.add_widget(LoanScreen(self, "borrowed", "4. Add Borrow (Dena)", name="borrowed"))
-        self.sm.add_widget(PayLoanScreen(self, name="pay_loan"))
 
         return self.sm
 
@@ -871,6 +938,8 @@ class FinanceMobileApp(App):
             self.summary_screen.refresh_report()
         elif name == "records":
             self.records_screen.refresh_report()
+        elif name == "pay_loan":
+            self.pay_loan_screen.refresh_loans()
         self.sm.current = name
 
 
