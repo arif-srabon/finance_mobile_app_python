@@ -38,8 +38,8 @@ OK_COLOR = get_color_from_hex("#4ADE80")
 
 CHART_COLORS = [
     get_color_from_hex("#3B82F6"),  # Expense - Blue
-    get_color_from_hex("#F59E0B"),  # Lent - Amber
-    get_color_from_hex("#EF4444"),  # Dena Paid - Red
+    get_color_from_hex("#F59E0B"),  # LNT - Amber
+    get_color_from_hex("#C084FC"),  # BRW - Purple
 ]
 
 
@@ -70,13 +70,14 @@ def make_label(text="", font_size="15sp", color=TEXT_MAIN, bold=False, height=36
     return lbl
 
 
-def make_input(hint="", default="", input_filter=None, height=50, font_size="15sp", padding=None):
+def make_input(hint="", default="", input_filter=None, height=50, font_size="15sp", padding=None, halign="left"):
     return TextInput(
         text=default,
         hint_text=hint,
         input_filter=input_filter,
         multiline=False,
         font_size=font_size,
+        halign=halign,
         size_hint_y=None,
         height=height,
         padding=padding or [12, 10, 12, 10],
@@ -87,7 +88,7 @@ def make_input(hint="", default="", input_filter=None, height=50, font_size="15s
     )
 
 
-def make_button(text, bg_color=PRIMARY_BTN, height=44, bold=True, font_size="14sp"):
+def make_button(text, bg_color=PRIMARY_BTN, height=48, bold=True, font_size="15sp"):
     return Button(
         text=text,
         size_hint_y=None,
@@ -175,8 +176,8 @@ class PieChartWidget(Widget):
     def _redraw(self, *_args):
         self.canvas.clear()
         total = sum(v for _, v, _ in self.slices)
-        diameter = min(self.width, self.height) - 8
-        if diameter < 28:
+        diameter = min(self.width, self.height) - 6
+        if diameter < 24:
             return
         cx = self.x + self.width / 2.0
         cy = self.y + self.height / 2.0
@@ -207,7 +208,7 @@ class MenuScreen(Screen):
     def __init__(self, app_ref, **kwargs):
         super().__init__(**kwargs)
         self.app_ref = app_ref
-        self.selected_ym = get_last_salary_month(self.app_ref.items)
+        self.selected_ym = current_ym()[:4]
 
         outer = BoxLayout(orientation="vertical", padding=[14, 8, 14, 6], spacing=6)
         set_bg(outer, BG_DARK)
@@ -217,22 +218,22 @@ class MenuScreen(Screen):
             font_size="19sp",
             color=TEXT_MAIN,
             bold=True,
-            height=26,
+            height=24,
             halign="center",
         )
         self.sub_lbl = make_label(
-            f"Ariful Islam Srabon Finance | Salary & Loan Tracker ({self.selected_ym})",
+            "Ariful Islam Srabon Finance | Salary & Loan Tracker",
             font_size="10.5sp",
             color=TEXT_MUTED,
-            height=18,
+            height=16,
             halign="center",
         )
         outer.add_widget(header)
         outer.add_widget(self.sub_lbl)
 
-        # 1. Top Menu List (height=375)
+        # 1. Larger Touch-Friendly Top Menu List
         menu_scroll = ScrollView(size_hint=(1, None), height=375)
-        menu_box = GridLayout(cols=1, spacing=6, size_hint_y=None)
+        menu_box = GridLayout(cols=1, spacing=7, size_hint_y=None)
         menu_box.bind(minimum_height=menu_box.setter("height"))
 
         menu_items = [
@@ -246,71 +247,95 @@ class MenuScreen(Screen):
         ]
 
         for label_text, target_screen in menu_items:
-            b = make_button(label_text, bg_color=MENU_BTN_BG, height=44, bold=True, font_size="14sp")
+            b = make_button(label_text, bg_color=MENU_BTN_BG, height=48, bold=True, font_size="15sp")
             b.halign = "left"
-            b.padding = [14, 0]
-            b.bind(size=lambda inst, _val: setattr(inst, "text_size", (inst.width - 28, None)))
+            b.padding = [16, 0]
+            b.bind(size=lambda inst, _val: setattr(inst, "text_size", (inst.width - 32, None)))
             b.bind(on_press=lambda _inst, scr=target_screen: self.app_ref.open_screen(scr))
             menu_box.add_widget(b)
 
         menu_scroll.add_widget(menu_box)
         outer.add_widget(menu_scroll)
 
-        # 2. Centered Pie Chart + Year-Month Filter + Outflow Legend
+        # 2. Centered Filter -> Pie Chart -> Outflow With Balance
         chart_wrap = BoxLayout(orientation="vertical", size_hint=(1, 1))
         chart_wrap.add_widget(BoxLayout(size_hint_y=1))
 
         chart_card = BoxLayout(
-            orientation="horizontal",
+            orientation="vertical",
             size_hint=(0.98, None),
-            height=150,
+            height=188,
             pos_hint={"center_x": 0.5},
-            padding=[10, 6, 10, 6],
-            spacing=10,
+            padding=[10, 5, 10, 5],
+            spacing=3,
         )
         set_bg(chart_card, ROW_CARD_BG)
 
-        self.pie = PieChartWidget(size_hint=(0.48, 1))
-
-        right_panel = BoxLayout(orientation="vertical", size_hint=(0.52, 1), spacing=3)
-
-        filter_row = BoxLayout(size_hint_y=None, height=32, spacing=5)
+        # 2.1 Filter: Year-Month (Centered)
+        filter_outer = BoxLayout(orientation="horizontal", size_hint_y=None, height=28)
+        filter_outer.add_widget(BoxLayout(size_hint_x=1))
+        filter_box = BoxLayout(orientation="horizontal", size_hint_x=None, width=235, spacing=5)
+        filter_lbl = make_label("Filter:", font_size="11.5sp", color=TEXT_MUTED, bold=True, height=28, halign="right")
+        filter_lbl.size_hint_x = None
+        filter_lbl.width = 42
         self.ym_input = make_input(
-            hint="YYYY-MM",
+            hint="YYYY or YYYY-MM",
             default=self.selected_ym,
-            height=32,
-            font_size="12.5sp",
-            padding=[8, 5, 8, 5],
+            height=28,
+            font_size="12sp",
+            padding=[6, 4, 6, 4],
+            halign="center",
         )
-        apply_btn = make_button("Filter", bg_color=PRIMARY_BTN, height=32, bold=True, font_size="12sp")
+        self.ym_input.size_hint_x = None
+        self.ym_input.width = 118
+        apply_btn = make_button("Apply", bg_color=PRIMARY_BTN, height=28, bold=True, font_size="11.5sp")
         apply_btn.size_hint_x = None
-        apply_btn.width = 62
+        apply_btn.width = 65
         apply_btn.bind(on_press=lambda _i: self.apply_filter())
-        filter_row.add_widget(self.ym_input)
-        filter_row.add_widget(apply_btn)
 
-        self.chart_title = make_label(
-            f"Outflow ({self.selected_ym})",
-            font_size="12.5sp",
-            color=TEXT_MAIN,
+        filter_box.add_widget(filter_lbl)
+        filter_box.add_widget(self.ym_input)
+        filter_box.add_widget(apply_btn)
+        filter_outer.add_widget(filter_box)
+        filter_outer.add_widget(BoxLayout(size_hint_x=1))
+        chart_card.add_widget(filter_outer)
+
+        # 2.2 Pie Chart (Centered)
+        pie_outer = BoxLayout(orientation="horizontal", size_hint_y=None, height=76)
+        pie_outer.add_widget(BoxLayout(size_hint_x=1))
+        self.pie = PieChartWidget(size_hint=(None, None), size=(76, 76))
+        pie_outer.add_widget(self.pie)
+        pie_outer.add_widget(BoxLayout(size_hint_x=1))
+        chart_card.add_widget(pie_outer)
+
+        # 2.3 Outflow (Centered) With Balance & 2-Column Breakdown
+        self.outflow_hdr = make_label(
+            f"Outflow ({self.selected_ym}) | Balance: 0.0",
+            font_size="11.5sp",
+            color="#FBBF24",
             bold=True,
             height=18,
-            halign="left",
+            halign="center",
         )
-        self.leg_exp = make_label("[■] Expense : 0.0", font_size="11.5sp", color=CHART_COLORS[0], bold=True, height=17)
-        self.leg_lent = make_label("[■] Lent    : 0.0", font_size="11.5sp", color=CHART_COLORS[1], bold=True, height=17)
-        self.leg_dena = make_label("[■] Dena    : 0.0", font_size="11.5sp", color=CHART_COLORS[2], bold=True, height=17)
-        self.leg_empty = make_label("", font_size="10.5sp", color=TEXT_MUTED, height=16)
+        chart_card.add_widget(self.outflow_hdr)
 
-        right_panel.add_widget(filter_row)
-        right_panel.add_widget(self.chart_title)
-        right_panel.add_widget(self.leg_exp)
-        right_panel.add_widget(self.leg_lent)
-        right_panel.add_widget(self.leg_dena)
-        right_panel.add_widget(self.leg_empty)
+        row1 = BoxLayout(orientation="horizontal", size_hint_y=None, height=18, spacing=8)
+        self.sal_lbl = make_label("Total Salary: 0.0", font_size="11sp", color="#4ADE80", bold=True, height=18, halign="left")
+        self.exp_lbl = make_label("Expense: 0.0", font_size="11sp", color=CHART_COLORS[0], bold=True, height=18, halign="right")
+        row1.add_widget(self.sal_lbl)
+        row1.add_widget(self.exp_lbl)
 
-        chart_card.add_widget(self.pie)
-        chart_card.add_widget(right_panel)
+        row2 = BoxLayout(orientation="horizontal", size_hint_y=None, height=18, spacing=8)
+        self.lnt_lbl = make_label("LNT: 0.0", font_size="11sp", color=CHART_COLORS[1], bold=True, height=18, halign="left")
+        self.brw_lbl = make_label("BRW: 0.0", font_size="11sp", color=CHART_COLORS[2], bold=True, height=18, halign="right")
+        row2.add_widget(self.lnt_lbl)
+        row2.add_widget(self.brw_lbl)
+
+        self.empty_lbl = make_label("", font_size="10sp", color=TEXT_MUTED, height=14, halign="center")
+
+        chart_card.add_widget(row1)
+        chart_card.add_widget(row2)
+        chart_card.add_widget(self.empty_lbl)
 
         chart_wrap.add_widget(chart_card)
         chart_wrap.add_widget(BoxLayout(size_hint_y=1))
@@ -320,53 +345,96 @@ class MenuScreen(Screen):
         outer.add_widget(make_footer())
 
         self.add_widget(outer)
-        self.refresh_meta(sync_to_last_salary=True)
+        self.refresh_meta(reset_to_current_year=True)
+
+    @staticmethod
+    def _matches_period(item, period_str, field_names):
+        if not period_str:
+            return True
+        for fname in field_names:
+            val = str(item.get(fname) or "").strip()
+            if val:
+                if len(period_str) == 4 and period_str.isdigit():
+                    return val.startswith(period_str)
+                return val == period_str
+        return False
 
     def apply_filter(self):
         typed = (self.ym_input.text or "").strip()
-        self.selected_ym = typed if typed else get_last_salary_month(self.app_ref.items)
+        self.selected_ym = typed if typed else current_ym()[:4]
         self.ym_input.text = self.selected_ym
-        self.refresh_meta(sync_to_last_salary=False)
+        self.refresh_meta(reset_to_current_year=False)
 
-    def refresh_meta(self, sync_to_last_salary=True):
+    def refresh_meta(self, reset_to_current_year=True):
         items = self.app_ref.items
-        if sync_to_last_salary:
-            self.selected_ym = get_last_salary_month(items)
+        if reset_to_current_year:
+            self.selected_ym = current_ym()[:4]
             self.ym_input.text = self.selected_ym
 
-        ym = self.selected_ym or current_ym()
-        self.sub_lbl.text = f"Ariful Islam Srabon Finance | Salary & Loan Tracker ({ym})"
-        self.chart_title.text = f"Outflow ({ym})"
+        period = self.selected_ym or current_ym()[:4]
 
+        sal_total = round(
+            sum(
+                float(x.get("amount", 0) or 0)
+                for x in items
+                if x.get("type") == "income" and self._matches_period(x, period, ["salary_for", "month"])
+            ),
+            2,
+        )
         exp_total = round(
             sum(
                 float(x.get("amount", 0) or 0)
                 for x in items
-                if x.get("type") == "expense" and (x.get("salary_month") or x.get("month")) == ym
+                if x.get("type") == "expense" and self._matches_period(x, period, ["salary_month", "month"])
             ),
             2,
         )
-        lent_total = round(
+        lnt_total = round(
             sum(
                 float(x.get("amount", 0) or 0)
                 for x in items
-                if x.get("type") == "lent" and (x.get("salary_month") or x.get("month")) == ym
+                if x.get("type") == "lent" and self._matches_period(x, period, ["salary_month", "month"])
             ),
             2,
         )
-        dena_paid, _ = get_salary_month_loan_payments(items, ym, "borrowed")
+        brw_total = round(
+            sum(
+                float(x.get("amount", 0) or 0)
+                for x in items
+                if x.get("type") == "borrowed" and self._matches_period(x, period, ["salary_month", "month"])
+            ),
+            2,
+        )
 
-        self.leg_exp.text = f"[■] Expense : {exp_total}"
-        self.leg_lent.text = f"[■] Lent    : {lent_total}"
-        self.leg_dena.text = f"[■] Dena    : {dena_paid}"
+        if len(period) == 7 and "-" in period:
+            dena_paid, _ = get_salary_month_loan_payments(items, period, "borrowed")
+            outflow_total = round(exp_total + lnt_total + dena_paid, 2)
+        else:
+            months_in_year = sorted(
+                {
+                    str(x.get("salary_month") or x.get("month") or "").strip()
+                    for x in items
+                    if str(x.get("salary_month") or x.get("month") or "").strip().startswith(period)
+                }
+            )
+            dena_paid_yr = sum(get_salary_month_loan_payments(items, m, "borrowed")[0] for m in months_in_year)
+            outflow_total = round(exp_total + lnt_total + dena_paid_yr, 2)
+
+        balance_val = round(sal_total - outflow_total, 2)
+
+        self.outflow_hdr.text = f"Outflow ({period}) | Balance: {balance_val}"
+        self.sal_lbl.text = f"Total Salary: {sal_total}"
+        self.exp_lbl.text = f"Expense: {exp_total}"
+        self.lnt_lbl.text = f"LNT: {lnt_total}"
+        self.brw_lbl.text = f"BRW: {brw_total}"
 
         slices = [
             ("Expense", exp_total, CHART_COLORS[0]),
-            ("Lent", lent_total, CHART_COLORS[1]),
-            ("Dena Paid", dena_paid, CHART_COLORS[2]),
+            ("LNT", lnt_total, CHART_COLORS[1]),
+            ("BRW", brw_total, CHART_COLORS[2]),
         ]
         self.pie.set_data(slices)
-        self.leg_empty.text = "No outflow data" if (exp_total + lent_total + dena_paid) <= 0 else ""
+        self.empty_lbl.text = "No chart data" if (exp_total + lnt_total + brw_total) <= 0 else ""
 
 
 class BaseActionScreen(Screen):
@@ -789,7 +857,7 @@ class FinanceMobileApp(App):
     def open_screen(self, name):
         self.items = load_data(self.data_file)
         if name == "menu":
-            self.menu_screen.refresh_meta(sync_to_last_salary=True)
+            self.menu_screen.refresh_meta(reset_to_current_year=True)
         elif name == "summary":
             self.summary_screen.refresh_report()
         elif name == "records":
