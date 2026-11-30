@@ -107,7 +107,7 @@ def make_footer():
         orientation="vertical",
         size_hint_y=None,
         height=64,
-        padding=[10, 4, 10, 4],
+        padding=[10, 20, 10, 4],
         spacing=1,
     )
     set_bg(footer, FOOTER_BG)
@@ -241,7 +241,7 @@ class MenuScreen(Screen):
         menu_section = BoxLayout(
             orientation="vertical",
             size_hint=(1, 0.48),
-            padding=[0, 10, 0, 0],
+            padding=[0, 20, 0, 0],
         )
         menu_scroll = ScrollView(size_hint=(1, 1))
         menu_box = GridLayout(cols=1, spacing=6, size_hint=(1, None))
@@ -285,7 +285,7 @@ class MenuScreen(Screen):
 
         filter_lbl = Label(
             text="Filter:",
-            font_size="13sp",
+            font_size="12sp",
             color=TEXT_MAIN,
             bold=True,
             size_hint=(None, 1),
