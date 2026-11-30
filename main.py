@@ -88,7 +88,7 @@ def make_input(hint="", default="", input_filter=None, height=50, font_size="15s
     )
 
 
-def make_button(text, bg_color=PRIMARY_BTN, height=48, bold=True, font_size="15sp"):
+def make_button(text, bg_color=PRIMARY_BTN, height=44, bold=True, font_size="14sp"):
     return Button(
         text=text,
         size_hint_y=None,
@@ -105,9 +105,9 @@ def make_footer():
     footer = BoxLayout(
         orientation="vertical",
         size_hint_y=None,
-        height=72,
-        padding=[10, 6, 10, 6],
-        spacing=2,
+        height=64,
+        padding=[10, 4, 10, 4],
+        spacing=1,
     )
     set_bg(footer, FOOTER_BG)
 
@@ -118,9 +118,9 @@ def make_footer():
             "[b][color=#FBBF24]Md. Ariful Islam Srabon[/color][/b]"
         ),
         markup=True,
-        font_size="11.5sp",
+        font_size="11sp",
         size_hint_y=None,
-        height=22,
+        height=20,
         halign="center",
         valign="middle",
     )
@@ -129,9 +129,9 @@ def make_footer():
     mobile_lbl = Label(
         text="[color=#9CA3AF]Mobile: [/color][color=#38BDF8]01920869772[/color]",
         markup=True,
-        font_size="11.5sp",
+        font_size="10.5sp",
         size_hint_y=None,
-        height=19,
+        height=17,
         halign="center",
         valign="middle",
     )
@@ -140,9 +140,9 @@ def make_footer():
     email_lbl = Label(
         text="[color=#9CA3AF]Email: [/color][color=#34D399]arif.arifulislamsrabon@gmail.com[/color]",
         markup=True,
-        font_size="11.5sp",
+        font_size="10.5sp",
         size_hint_y=None,
-        height=19,
+        height=17,
         halign="center",
         valign="middle",
     )
@@ -210,30 +210,30 @@ class MenuScreen(Screen):
         self.app_ref = app_ref
         self.selected_ym = current_ym()[:4]
 
-        outer = BoxLayout(orientation="vertical", padding=[14, 8, 14, 6], spacing=6)
+        outer = BoxLayout(orientation="vertical", padding=[12, 4, 12, 4], spacing=4)
         set_bg(outer, BG_DARK)
 
         header = make_label(
             "ASR FINANCE",
-            font_size="19sp",
+            font_size="18sp",
             color=TEXT_MAIN,
             bold=True,
-            height=24,
+            height=20,
             halign="center",
         )
         self.sub_lbl = make_label(
             "Ariful Islam Srabon Finance | Salary & Loan Tracker",
-            font_size="10.5sp",
+            font_size="10sp",
             color=TEXT_MUTED,
-            height=16,
+            height=14,
             halign="center",
         )
         outer.add_widget(header)
         outer.add_widget(self.sub_lbl)
 
-        # 1. Larger Touch-Friendly Top Menu List
-        menu_scroll = ScrollView(size_hint=(1, None), height=375)
-        menu_box = GridLayout(cols=1, spacing=7, size_hint_y=None)
+        # 1. Top Menu List
+        menu_scroll = ScrollView(size_hint=(1, None), height=252)
+        menu_box = GridLayout(cols=1, spacing=4, size_hint_y=None)
         menu_box.bind(minimum_height=menu_box.setter("height"))
 
         menu_items = [
@@ -247,50 +247,61 @@ class MenuScreen(Screen):
         ]
 
         for label_text, target_screen in menu_items:
-            b = make_button(label_text, bg_color=MENU_BTN_BG, height=48, bold=True, font_size="15sp")
+            b = make_button(label_text, bg_color=MENU_BTN_BG, height=34, bold=True, font_size="13.5sp")
             b.halign = "left"
-            b.padding = [16, 0]
-            b.bind(size=lambda inst, _val: setattr(inst, "text_size", (inst.width - 32, None)))
+            b.padding = [12, 0]
+            b.bind(size=lambda inst, _val: setattr(inst, "text_size", (inst.width - 24, None)))
             b.bind(on_press=lambda _inst, scr=target_screen: self.app_ref.open_screen(scr))
             menu_box.add_widget(b)
 
         menu_scroll.add_widget(menu_box)
         outer.add_widget(menu_scroll)
 
-        # 2. Centered Filter -> Pie Chart -> Outflow With Balance
+        # 2. Centered Layout: Filter -> Large 245x245 Pie Chart -> Outflow -> Salary/Expense -> LNT/BRW
         chart_wrap = BoxLayout(orientation="vertical", size_hint=(1, 1))
         chart_wrap.add_widget(BoxLayout(size_hint_y=1))
 
         chart_card = BoxLayout(
             orientation="vertical",
             size_hint=(0.98, None),
-            height=188,
+            height=352,
             pos_hint={"center_x": 0.5},
             padding=[10, 5, 10, 5],
             spacing=3,
         )
         set_bg(chart_card, ROW_CARD_BG)
 
-        # 2.1 Filter: Year-Month (Centered)
-        filter_outer = BoxLayout(orientation="horizontal", size_hint_y=None, height=28)
+        # 2.1 Filter (Centered)
+        filter_outer = BoxLayout(orientation="horizontal", size_hint_y=None, height=30)
         filter_outer.add_widget(BoxLayout(size_hint_x=1))
-        filter_box = BoxLayout(orientation="horizontal", size_hint_x=None, width=235, spacing=5)
-        filter_lbl = make_label("Filter:", font_size="11.5sp", color=TEXT_MUTED, bold=True, height=28, halign="right")
-        filter_lbl.size_hint_x = None
-        filter_lbl.width = 42
+        filter_box = BoxLayout(orientation="horizontal", size_hint_x=None, width=250, spacing=6)
+
+        filter_lbl = Label(
+            text="Filter:",
+            font_size="12.5sp",
+            color=TEXT_MAIN,
+            bold=True,
+            size_hint=(None, 1),
+            width=46,
+            halign="right",
+            valign="middle",
+        )
+        filter_lbl.bind(size=lambda inst, val: setattr(inst, "text_size", val))
+
         self.ym_input = make_input(
             hint="YYYY or YYYY-MM",
             default=self.selected_ym,
-            height=28,
-            font_size="12sp",
+            height=30,
+            font_size="12.5sp",
             padding=[6, 4, 6, 4],
             halign="center",
         )
         self.ym_input.size_hint_x = None
-        self.ym_input.width = 118
-        apply_btn = make_button("Apply", bg_color=PRIMARY_BTN, height=28, bold=True, font_size="11.5sp")
+        self.ym_input.width = 126
+
+        apply_btn = make_button("Apply", bg_color=PRIMARY_BTN, height=30, bold=True, font_size="12sp")
         apply_btn.size_hint_x = None
-        apply_btn.width = 65
+        apply_btn.width = 66
         apply_btn.bind(on_press=lambda _i: self.apply_filter())
 
         filter_box.add_widget(filter_lbl)
@@ -300,42 +311,41 @@ class MenuScreen(Screen):
         filter_outer.add_widget(BoxLayout(size_hint_x=1))
         chart_card.add_widget(filter_outer)
 
-        # 2.2 Pie Chart (Centered)
-        pie_outer = BoxLayout(orientation="horizontal", size_hint_y=None, height=76)
+        # 2.2 Large Pie Chart (245x245, Centered)
+        pie_outer = BoxLayout(orientation="horizontal", size_hint_y=None, height=245)
         pie_outer.add_widget(BoxLayout(size_hint_x=1))
-        self.pie = PieChartWidget(size_hint=(None, None), size=(76, 76))
+        self.pie = PieChartWidget(size_hint=(None, None), size=(245, 245))
         pie_outer.add_widget(self.pie)
         pie_outer.add_widget(BoxLayout(size_hint_x=1))
         chart_card.add_widget(pie_outer)
 
-        # 2.3 Outflow (Centered) With Balance & 2-Column Breakdown
+        # 2.3 Outflow (Centered)
         self.outflow_hdr = make_label(
             f"Outflow ({self.selected_ym}) | Balance: 0.0",
-            font_size="11.5sp",
+            font_size="12.5sp",
             color="#FBBF24",
             bold=True,
-            height=18,
+            height=19,
             halign="center",
         )
         chart_card.add_widget(self.outflow_hdr)
 
-        row1 = BoxLayout(orientation="horizontal", size_hint_y=None, height=18, spacing=8)
-        self.sal_lbl = make_label("Total Salary: 0.0", font_size="11sp", color="#4ADE80", bold=True, height=18, halign="left")
-        self.exp_lbl = make_label("Expense: 0.0", font_size="11sp", color=CHART_COLORS[0], bold=True, height=18, halign="right")
+        # 2.4 Total Salary (Left) & Expense (Right)
+        row1 = BoxLayout(orientation="horizontal", size_hint_y=None, height=19, spacing=8)
+        self.sal_lbl = make_label("Total Salary: 0.0", font_size="11.5sp", color="#4ADE80", bold=True, height=19, halign="left")
+        self.exp_lbl = make_label("Expense: 0.0", font_size="11.5sp", color=CHART_COLORS[0], bold=True, height=19, halign="right")
         row1.add_widget(self.sal_lbl)
         row1.add_widget(self.exp_lbl)
 
-        row2 = BoxLayout(orientation="horizontal", size_hint_y=None, height=18, spacing=8)
-        self.lnt_lbl = make_label("LNT: 0.0", font_size="11sp", color=CHART_COLORS[1], bold=True, height=18, halign="left")
-        self.brw_lbl = make_label("BRW: 0.0", font_size="11sp", color=CHART_COLORS[2], bold=True, height=18, halign="right")
+        # 2.5 LNT (Left) & BRW (Right)
+        row2 = BoxLayout(orientation="horizontal", size_hint_y=None, height=19, spacing=8)
+        self.lnt_lbl = make_label("LNT: 0.0", font_size="11.5sp", color=CHART_COLORS[1], bold=True, height=19, halign="left")
+        self.brw_lbl = make_label("BRW: 0.0", font_size="11.5sp", color=CHART_COLORS[2], bold=True, height=19, halign="right")
         row2.add_widget(self.lnt_lbl)
         row2.add_widget(self.brw_lbl)
 
-        self.empty_lbl = make_label("", font_size="10sp", color=TEXT_MUTED, height=14, halign="center")
-
         chart_card.add_widget(row1)
         chart_card.add_widget(row2)
-        chart_card.add_widget(self.empty_lbl)
 
         chart_wrap.add_widget(chart_card)
         chart_wrap.add_widget(BoxLayout(size_hint_y=1))
@@ -434,7 +444,6 @@ class MenuScreen(Screen):
             ("BRW", brw_total, CHART_COLORS[2]),
         ]
         self.pie.set_data(slices)
-        self.empty_lbl.text = "No chart data" if (exp_total + lnt_total + brw_total) <= 0 else ""
 
 
 class BaseActionScreen(Screen):
