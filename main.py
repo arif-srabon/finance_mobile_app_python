@@ -107,7 +107,7 @@ def make_footer():
         orientation="vertical",
         size_hint_y=None,
         height=64,
-        padding=[10, 20, 10, 4],
+        padding=[10, 5, 10, 5],
         spacing=1,
     )
     set_bg(footer, FOOTER_BG)
@@ -237,11 +237,11 @@ class MenuScreen(Screen):
         set_bg(divider, DIVIDER_COLOR)
         outer.add_widget(divider)
 
-        # 1. Top Menu Section (10px top padding, larger height & full width, all 7 visible + scrollable on mini screens)
+        # 1. Top Menu Section (Increased top padding = 28px, full width, scrollable on mini screens)
         menu_section = BoxLayout(
             orientation="vertical",
-            size_hint=(1, 0.48),
-            padding=[0, 20, 0, 0],
+            size_hint=(1, 0.47),
+            padding=[0, 28, 0, 0],
         )
         menu_scroll = ScrollView(size_hint=(1, 1))
         menu_box = GridLayout(cols=1, spacing=6, size_hint=(1, None))
@@ -270,26 +270,26 @@ class MenuScreen(Screen):
         menu_section.add_widget(menu_scroll)
         outer.add_widget(menu_section)
 
-        # 2. Centered Layout: Full-width Filter -> Large Pie Chart -> Outflow -> Salary/Expense -> LNT/BRW
-        chart_wrap = BoxLayout(orientation="vertical", size_hint=(1, 0.52), padding=[0, 4, 0, 2])
+        # 2. Chart Section with minimum 20px bottom margin/padding
+        chart_wrap = BoxLayout(orientation="vertical", size_hint=(1, 0.53), padding=[0, 6, 0, 22])
         chart_card = BoxLayout(
             orientation="vertical",
             size_hint=(1, 1),
-            padding=[10, 6, 10, 6],
+            padding=[10, 8, 10, 8],
             spacing=4,
         )
         set_bg(chart_card, ROW_CARD_BG)
 
-        # 2.1 Full-Width Filter Row (No clipped text)
-        filter_box = BoxLayout(orientation="horizontal", size_hint=(1, None), height=34, spacing=8)
+        # 2.1 Filter Row: "Filter:" + Full Input + "Apply" Button (No clipped text)
+        filter_box = BoxLayout(orientation="horizontal", size_hint=(1, None), height=36, spacing=8)
 
         filter_lbl = Label(
             text="Filter:",
-            font_size="12sp",
+            font_size="13sp",
             color=TEXT_MAIN,
             bold=True,
             size_hint=(None, 1),
-            width=54,
+            width=64,
             halign="left",
             valign="middle",
         )
@@ -298,16 +298,16 @@ class MenuScreen(Screen):
         self.ym_input = make_input(
             hint="YYYY or YYYY-MM",
             default=self.selected_ym,
-            height=34,
+            height=36,
             font_size="13sp",
-            padding=[8, 6, 8, 6],
+            padding=[8, 7, 8, 7],
             halign="center",
         )
         self.ym_input.size_hint_x = 1
 
-        apply_btn = make_button("Apply", bg_color=PRIMARY_BTN, height=34, bold=True, font_size="12.5sp")
+        apply_btn = make_button("Apply", bg_color=PRIMARY_BTN, height=36, bold=True, font_size="12.5sp")
         apply_btn.size_hint_x = None
-        apply_btn.width = 76
+        apply_btn.width = 78
         apply_btn.bind(on_press=lambda _i: self.apply_filter())
 
         filter_box.add_widget(filter_lbl)
@@ -318,8 +318,8 @@ class MenuScreen(Screen):
         # 2.2 Large Responsive Pie Chart (Centered)
         pie_outer = BoxLayout(orientation="horizontal", size_hint=(1, 1))
         pie_outer.add_widget(BoxLayout(size_hint_x=1))
-        self.pie = PieChartWidget(size_hint=(None, 1), width=210)
-        self.pie.bind(height=lambda inst, h: setattr(inst, "width", max(120, h)))
+        self.pie = PieChartWidget(size_hint=(None, 1), width=200)
+        self.pie.bind(height=lambda inst, h: setattr(inst, "width", max(110, h)))
         pie_outer.add_widget(self.pie)
         pie_outer.add_widget(BoxLayout(size_hint_x=1))
         chart_card.add_widget(pie_outer)
