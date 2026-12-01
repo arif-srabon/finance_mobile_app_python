@@ -52,6 +52,10 @@ def sp(val):
     return metrics.sp(val)
 
 
+def is_compact_screen():
+    return Window.width < dp(380)
+
+
 def set_bg(widget, color):
     with widget.canvas.before:
         Color(*color)
@@ -64,22 +68,29 @@ def set_bg(widget, color):
     widget.bind(pos=_update, size=_update)
 
 
-def make_label(text="", font_size=15, color=TEXT_MAIN, bold=False, height=36, halign="left"):
+def make_label(text="", font_size=15, color=TEXT_MAIN, bold=False, min_height=34, halign="left"):
     lbl = Label(
         text=text,
         font_size=sp(font_size),
         color=color,
         bold=bold,
         size_hint_y=None,
-        height=dp(height),
+        height=dp(min_height),
         halign=halign,
         valign="middle",
     )
-    lbl.bind(width=lambda inst, val: setattr(inst, "text_size", (val, None)))
+
+    def _sync(inst, _val):
+        w = max(dp(20), inst.width)
+        inst.text_size = (w, None)
+        if inst.texture_size[1] > 0:
+            inst.height = max(dp(min_height), inst.texture_size[1] + dp(4))
+
+    lbl.bind(width=_sync, text=_sync, texture_size=_sync)
     return lbl
 
 
-def make_input(hint="", default="", input_filter=None, height=48, font_size=14, padding=None, halign="left"):
+def make_input(hint="", default="", input_filter=None, height=46, font_size=14, padding=None, halign="left"):
     pad = padding or [dp(12), dp(10), dp(12), dp(10)]
     return TextInput(
         text=default,
@@ -115,62 +126,47 @@ def make_footer():
     footer = BoxLayout(
         orientation="vertical",
         size_hint_y=None,
-        height=dp(68),
-        padding=[dp(10), dp(6), dp(10), dp(6)],
+        padding=[dp(10), dp(6), dp(10), dp(8)],
         spacing=dp(2),
     )
     set_bg(footer, FOOTER_BG)
 
-    name_lbl = Label(
-        text=(
+    lines = [
+        (
             "[b][color=#38BDF8][ASR][/color][/b] "
             "[color=#9CA3AF]Design & Developed By: [/color]"
-            "[b][color=#FBBF24]Md. Ariful Islam Srabon[/color][/b]"
+            "[b][color=#FBBF24]Md. Ariful Islam Srabon[/color][/b]",
+            11.5,
+            18,
         ),
-        markup=True,
-        font_size=sp(11.5),
-        size_hint_y=None,
-        height=dp(20),
-        halign="center",
-        valign="middle",
-    )
-    name_lbl.bind(width=lambda inst, val: setattr(inst, "text_size", (val, None)))
+        ("[color=#9CA3AF]Mobile: [/color][color=#38BDF8]01920869772[/color]", 11, 16),
+        ("[color=#9CA3AF]Email: [/color][color=#34D399]arif.arifulislamsrabon@gmail.com[/color]", 11, 16),
+    ]
 
-    mobile_lbl = Label(
-        text="[color=#9CA3AF]Mobile: [/color][color=#38BDF8]01920869772[/color]",
-        markup=True,
-        font_size=sp(11),
-        size_hint_y=None,
-        height=dp(18),
-        halign="center",
-        valign="middle",
-    )
-    mobile_lbl.bind(width=lambda inst, val: setattr(inst, "text_size", (val, None)))
+    total_h = dp(14)
+    for markup_txt, fsize, min_h in lines:
+        lbl = Label(
+            text=markup_txt,
+            markup=True,
+            font_size=sp(fsize),
+            size_hint_y=None,
+            height=dp(min_h),
+            halign="center",
+            valign="middle",
+        )
 
-    email_lbl = Label(
-        text="[color=#9CA3AF]Email: [/color][color=#34D399]arif.arifulislamsrabon@gmail.com[/color]",
-        markup=True,
-        font_size=sp(11),
-        size_hint_y=None,
-        height=dp(18),
-        halign="center",
-        valign="middle",
-    )
-    email_lbl.bind(width=lambda inst, val: setattr(inst, "text_size", (val, None)))
+        def _sync_line(inst, _val, mh=min_h):
+            w = max(dp(40), inst.width)
+            inst.text_size = (w, None)
+            if inst.texture_size[1] > 0:
+                inst.height = max(dp(mh), inst.texture_size[1] + dp(2))
 
-    footer.add_widget(name_lbl)
-    footer.add_widget(mobile_lbl)
-    footer.add_widget(email_lbl)
+        lbl.bind(width=_sync_line, texture_size=_sync_line)
+        footer.add_widget(lbl)
+        total_h += dp(min_h) + dp(2)
+
+    footer.height = max(dp(68), total_h)
     return footer
-
-
-def get_last_salary_month(items):
-    for item in reversed(items or []):
-        if item.get("type") == "income":
-            ym = (item.get("salary_for") or item.get("month") or "").strip()
-            if ym:
-                return ym
-    return current_ym()
 
 
 class PieChartWidget(Widget):
@@ -220,44 +216,42 @@ class MenuScreen(Screen):
         self.app_ref = app_ref
         self.selected_ym = current_ym()[:4]
 
-        outer = BoxLayout(
+        screen_root = BoxLayout(orientation="vertical")
+        set_bg(screen_root, BG_DARK)
+
+        page_scroll = ScrollView(size_hint=(1, 1), do_scroll_x=False, do_scroll_y=True)
+        self.outer = BoxLayout(
             orientation="vertical",
-            padding=[dp(14), dp(8), dp(14), dp(4)],
-            spacing=dp(4),
+            padding=[dp(14), dp(10), dp(14), dp(18)],
+            spacing=dp(8),
+            size_hint_y=None,
         )
-        set_bg(outer, BG_DARK)
+        self.outer.bind(minimum_height=self.outer.setter("height"))
 
         header = make_label(
             "ASR FINANCE",
             font_size=19,
             color=TEXT_MAIN,
             bold=True,
-            height=24,
+            min_height=26,
             halign="center",
         )
         self.sub_lbl = make_label(
             "Ariful Islam Srabon Finance | Salary & Loan Tracker",
             font_size=11,
             color=TEXT_MUTED,
-            height=16,
+            min_height=18,
             halign="center",
         )
-        outer.add_widget(header)
-        outer.add_widget(self.sub_lbl)
+        self.outer.add_widget(header)
+        self.outer.add_widget(self.sub_lbl)
 
-        # Colored Divider Line below Title & Subtitle
         divider = Widget(size_hint=(1, None), height=dp(2))
         set_bg(divider, DIVIDER_COLOR)
-        outer.add_widget(divider)
+        self.outer.add_widget(divider)
 
-        # 1. Top Menu Section (Top padding >= 10px, full width, scrollable on compact/mini screens)
-        menu_section = BoxLayout(
-            orientation="vertical",
-            size_hint=(1, 0.46),
-            padding=[0, dp(16), 0, dp(4)],
-        )
-        menu_scroll = ScrollView(size_hint=(1, 1), do_scroll_x=False)
-        menu_box = GridLayout(cols=1, spacing=dp(6), size_hint=(1, None))
+        # Top Menu Section (natural height inside ScrollView so nothing clips on small/tall screens)
+        menu_box = GridLayout(cols=1, spacing=dp(6), size_hint=(1, None), padding=[0, dp(6), 0, dp(2)])
         menu_box.bind(minimum_height=menu_box.setter("height"))
 
         menu_items = [
@@ -271,7 +265,7 @@ class MenuScreen(Screen):
         ]
 
         for label_text, target_screen in menu_items:
-            b = make_button(label_text, bg_color=MENU_BTN_BG, height=44, bold=True, font_size=14.5)
+            b = make_button(label_text, bg_color=MENU_BTN_BG, height=44, bold=True, font_size=14)
             b.size_hint_x = 1
             b.halign = "left"
             b.padding = [dp(14), 0]
@@ -279,26 +273,20 @@ class MenuScreen(Screen):
             b.bind(on_press=lambda _inst, scr=target_screen: self.app_ref.open_screen(scr))
             menu_box.add_widget(b)
 
-        menu_scroll.add_widget(menu_box)
-        menu_section.add_widget(menu_scroll)
-        outer.add_widget(menu_section)
+        self.outer.add_widget(menu_box)
 
-        # 2. Chart Section with minimum 20px bottom margin/padding
-        chart_wrap = BoxLayout(
+        # Chart Card Section with generous bottom spacing
+        self.chart_card = BoxLayout(
             orientation="vertical",
-            size_hint=(1, 0.54),
-            padding=[0, dp(6), 0, dp(22)],
+            size_hint=(1, None),
+            padding=[dp(12), dp(10), dp(12), dp(12)],
+            spacing=dp(8),
         )
-        chart_card = BoxLayout(
-            orientation="vertical",
-            size_hint=(1, 1),
-            padding=[dp(12), dp(8), dp(12), dp(8)],
-            spacing=dp(5),
-        )
-        set_bg(chart_card, ROW_CARD_BG)
+        self.chart_card.bind(minimum_height=self.chart_card.setter("height"))
+        set_bg(self.chart_card, ROW_CARD_BG)
 
-        # 2.1 Full-Width Filter Row: "Filter:" + Full Input + "Apply" Button
-        filter_box = BoxLayout(orientation="horizontal", size_hint=(1, None), height=dp(38), spacing=dp(8))
+        # Filter Row
+        filter_box = BoxLayout(orientation="horizontal", size_hint=(1, None), height=dp(40), spacing=dp(6))
 
         filter_lbl = Label(
             text="Filter:",
@@ -306,7 +294,7 @@ class MenuScreen(Screen):
             color=TEXT_MAIN,
             bold=True,
             size_hint=(None, 1),
-            width=dp(66),
+            width=dp(54),
             halign="left",
             valign="middle",
         )
@@ -315,74 +303,90 @@ class MenuScreen(Screen):
         self.ym_input = make_input(
             hint="YYYY or YYYY-MM",
             default=self.selected_ym,
-            height=38,
+            height=40,
             font_size=13,
             padding=[dp(8), dp(8), dp(8), dp(8)],
             halign="center",
         )
         self.ym_input.size_hint_x = 1
 
-        apply_btn = make_button("Apply", bg_color=PRIMARY_BTN, height=38, bold=True, font_size=13)
+        apply_btn = make_button("Apply", bg_color=PRIMARY_BTN, height=40, bold=True, font_size=13)
         apply_btn.size_hint_x = None
-        apply_btn.width = dp(82)
+        apply_btn.width = dp(76)
         apply_btn.bind(on_press=lambda _i: self.apply_filter())
 
         filter_box.add_widget(filter_lbl)
         filter_box.add_widget(self.ym_input)
         filter_box.add_widget(apply_btn)
-        chart_card.add_widget(filter_box)
+        self.chart_card.add_widget(filter_box)
 
-        # 2.2 Responsive Square Pie Chart (Centered, never clips on Honor X9d)
-        pie_outer = BoxLayout(orientation="horizontal", size_hint=(1, 1))
-        pie_outer.add_widget(BoxLayout(size_hint_x=1))
-        self.pie = PieChartWidget(size_hint=(None, 1), width=dp(200))
+        # Responsive Pie Chart Container
+        self.pie_holder = BoxLayout(
+            orientation="horizontal",
+            size_hint=(1, None),
+            height=dp(175),
+        )
+        self.pie_holder.add_widget(BoxLayout(size_hint_x=1))
+        self.pie = PieChartWidget(size_hint=(None, None), size=(dp(165), dp(165)))
+        self.pie_holder.add_widget(self.pie)
+        self.pie_holder.add_widget(BoxLayout(size_hint_x=1))
+        self.chart_card.add_widget(self.pie_holder)
 
-        def _sync_pie_size(inst, _val):
-            side = max(dp(90), min(inst.height, pie_outer.width - dp(24)))
-            inst.width = side
-
-        self.pie.bind(height=_sync_pie_size)
-        pie_outer.bind(width=lambda _inst, _val: _sync_pie_size(self.pie, None))
-        pie_outer.add_widget(self.pie)
-        pie_outer.add_widget(BoxLayout(size_hint_x=1))
-        chart_card.add_widget(pie_outer)
-
-        # 2.3 Outflow (Centered)
+        # Outflow Summary
         self.outflow_hdr = make_label(
             f"Outflow ({self.selected_ym}) | Balance: 0.0",
             font_size=12.5,
             color="#FBBF24",
             bold=True,
-            height=20,
+            min_height=22,
             halign="center",
         )
-        chart_card.add_widget(self.outflow_hdr)
+        self.chart_card.add_widget(self.outflow_hdr)
 
-        # 2.4 Total Salary (Left) & Expense (Right)
-        row1 = BoxLayout(orientation="horizontal", size_hint_y=None, height=dp(20), spacing=dp(8))
-        self.sal_lbl = make_label("Total Salary: 0.0", font_size=12, color="#4ADE80", bold=True, height=20, halign="left")
-        self.exp_lbl = make_label("Expense: 0.0", font_size=12, color=CHART_COLORS[0], bold=True, height=20, halign="right")
-        row1.add_widget(self.sal_lbl)
-        row1.add_widget(self.exp_lbl)
+        # Totals (stacks cleanly on very narrow screens < 380dp)
+        self.stats_grid = GridLayout(cols=2, spacing=dp(6), size_hint=(1, None))
+        self.stats_grid.bind(minimum_height=self.stats_grid.setter("height"))
 
-        # 2.5 LNT (Left) & BRW (Right)
-        row2 = BoxLayout(orientation="horizontal", size_hint_y=None, height=dp(20), spacing=dp(8))
-        self.lnt_lbl = make_label("LNT: 0.0", font_size=12, color=CHART_COLORS[1], bold=True, height=20, halign="left")
-        self.brw_lbl = make_label("BRW: 0.0", font_size=12, color=CHART_COLORS[2], bold=True, height=20, halign="right")
-        row2.add_widget(self.lnt_lbl)
-        row2.add_widget(self.brw_lbl)
+        self.sal_lbl = make_label("Total Salary: 0.0", font_size=12, color="#4ADE80", bold=True, min_height=20, halign="left")
+        self.exp_lbl = make_label("Expense: 0.0", font_size=12, color=CHART_COLORS[0], bold=True, min_height=20, halign="right")
+        self.lnt_lbl = make_label("LNT: 0.0", font_size=12, color=CHART_COLORS[1], bold=True, min_height=20, halign="left")
+        self.brw_lbl = make_label("BRW: 0.0", font_size=12, color=CHART_COLORS[2], bold=True, min_height=20, halign="right")
 
-        chart_card.add_widget(row1)
-        chart_card.add_widget(row2)
+        for w in [self.sal_lbl, self.exp_lbl, self.lnt_lbl, self.brw_lbl]:
+            self.stats_grid.add_widget(w)
 
-        chart_wrap.add_widget(chart_card)
-        outer.add_widget(chart_wrap)
+        self.chart_card.add_widget(self.stats_grid)
+        self.outer.add_widget(self.chart_card)
 
-        # 3. Bottom Footer
-        outer.add_widget(make_footer())
+        page_scroll.add_widget(self.outer)
+        screen_root.add_widget(page_scroll)
+        screen_root.add_widget(make_footer())
 
-        self.add_widget(outer)
+        self.add_widget(screen_root)
+        Window.bind(size=self._update_responsive_layout)
+        self._update_responsive_layout(Window, Window.size)
         self.refresh_meta(reset_to_current_year=True)
+
+    def _update_responsive_layout(self, _inst, size):
+        w, h = size
+        compact = w < dp(380)
+        pad_x = dp(10) if compact else dp(16)
+        self.outer.padding = [pad_x, dp(10), pad_x, dp(20)]
+
+        pie_side = max(dp(120), min(dp(190), min(w - dp(68), h * 0.24)))
+        self.pie.size = (pie_side, pie_side)
+        self.pie_holder.height = pie_side + dp(8)
+
+        if compact:
+            self.stats_grid.cols = 1
+            for lbl in [self.sal_lbl, self.exp_lbl, self.lnt_lbl, self.brw_lbl]:
+                lbl.halign = "left"
+        else:
+            self.stats_grid.cols = 2
+            self.sal_lbl.halign = "left"
+            self.lnt_lbl.halign = "left"
+            self.exp_lbl.halign = "right"
+            self.brw_lbl.halign = "right"
 
     @staticmethod
     def _matches_period(item, period_str, field_names):
@@ -478,38 +482,42 @@ class BaseActionScreen(Screen):
         super().__init__(**kwargs)
         self.app_ref = app_ref
 
+        screen_wrap = BoxLayout(orientation="vertical")
+        set_bg(screen_wrap, BG_DARK)
+
+        body_scroll = ScrollView(size_hint=(1, 1), do_scroll_x=False, do_scroll_y=True)
         self.root_col = BoxLayout(
             orientation="vertical",
-            padding=[dp(16), dp(12), dp(16), dp(6)],
+            padding=[dp(14), dp(12), dp(14), dp(16)],
             spacing=dp(8),
+            size_hint_y=None,
         )
-        set_bg(self.root_col, BG_DARK)
+        self.root_col.bind(minimum_height=self.root_col.setter("height"))
 
-        top_bar = BoxLayout(size_hint_y=None, height=dp(44), spacing=dp(10))
-        back_btn = make_button("<- Menu", bg_color=BACK_BTN, height=42, bold=True)
+        top_bar = BoxLayout(size_hint_y=None, height=dp(44), spacing=dp(8))
+        back_btn = make_button("<- Menu", bg_color=BACK_BTN, height=42, bold=True, font_size=13)
         back_btn.size_hint_x = None
-        back_btn.width = dp(105)
+        back_btn.width = dp(96)
         back_btn.bind(on_press=lambda _i: self.app_ref.open_screen("menu"))
 
-        title_lbl = make_label(title_text, font_size=18, bold=True, height=42)
+        title_lbl = make_label(title_text, font_size=17, bold=True, min_height=42)
         top_bar.add_widget(back_btn)
         top_bar.add_widget(title_lbl)
         self.root_col.add_widget(top_bar)
 
-        self.msg_lbl = make_label("", font_size=12.5, color=OK_COLOR, height=30)
+        self.msg_lbl = make_label("", font_size=12.5, color=OK_COLOR, min_height=24)
         self.root_col.add_widget(self.msg_lbl)
 
         self.form_box = BoxLayout(orientation="vertical", spacing=dp(8), size_hint_y=None)
         self.form_box.bind(minimum_height=self.form_box.setter("height"))
         self.root_col.add_widget(self.form_box)
 
-        if with_bottom_spacer:
-            self.root_col.add_widget(BoxLayout(size_hint=(1, 1)))
+        body_scroll.add_widget(self.root_col)
+        screen_wrap.add_widget(body_scroll)
 
-        self.footer_slot = BoxLayout(orientation="vertical", size_hint_y=None, height=dp(68))
-        self.footer_slot.add_widget(make_footer())
-        self.root_col.add_widget(self.footer_slot)
-        self.add_widget(self.root_col)
+        self.footer_slot = make_footer()
+        screen_wrap.add_widget(self.footer_slot)
+        self.add_widget(screen_wrap)
 
     def set_status(self, text, is_error=False):
         self.msg_lbl.color = ERR_COLOR if is_error else OK_COLOR
@@ -634,22 +642,28 @@ def make_markup_label(markup_text, font_size=12.5, pad_y=6):
         halign="left",
         valign="top",
     )
-    lbl.bind(
-        width=lambda inst, val: setattr(inst, "text_size", (val, None)),
-        texture_size=lambda inst, val: setattr(inst, "height", val[1] + dp(pad_y)),
-    )
+
+    def _sync(inst, _val):
+        w = max(dp(30), inst.width)
+        inst.text_size = (w, None)
+        if inst.texture_size[1] > 0:
+            inst.height = inst.texture_size[1] + dp(pad_y)
+
+    lbl.bind(width=_sync, text=_sync, texture_size=_sync)
     return lbl
 
 
-def add_table_row(container, cells, col_hints, bg_color=ROW_CARD_BG, height=34):
+def add_table_row(container, cells, col_hints, bg_color=ROW_CARD_BG, min_height=34):
     row = BoxLayout(
         orientation="horizontal",
         size_hint_y=None,
-        height=dp(height),
-        padding=[dp(8), dp(4), dp(8), dp(4)],
+        height=dp(min_height),
+        padding=[dp(8), dp(5), dp(8), dp(5)],
         spacing=dp(6),
     )
     set_bg(row, bg_color)
+
+    cell_labels = []
     for text_markup, hint_x, halign in zip(cells, col_hints, ["left"] * len(cells)):
         lbl = Label(
             text=text_markup,
@@ -659,43 +673,95 @@ def add_table_row(container, cells, col_hints, bg_color=ROW_CARD_BG, height=34):
             halign=halign,
             valign="middle",
         )
-        lbl.bind(
-            width=lambda inst, val: setattr(inst, "text_size", (val, None)),
-            texture_size=lambda inst, val: setattr(row, "height", max(row.height, val[1] + dp(10))),
-        )
+        cell_labels.append(lbl)
         row.add_widget(lbl)
+
+    def _recalc_row(*_args):
+        max_h = dp(min_height)
+        for lbl, hint_x in zip(cell_labels, col_hints):
+            avail_w = max(dp(24), (row.width - dp(16) - dp(6) * (len(cells) - 1)) * hint_x)
+            lbl.text_size = (avail_w, None)
+            if lbl.texture_size[1] > 0:
+                max_h = max(max_h, lbl.texture_size[1] + dp(10))
+        row.height = max_h
+
+    for lbl in cell_labels:
+        lbl.bind(texture_size=_recalc_row)
+    row.bind(width=_recalc_row)
+    _recalc_row()
+
     container.add_widget(row)
 
 
-class PayLoanScreen(BaseActionScreen):
+class PayLoanScreen(Screen):
     def __init__(self, app_ref, **kwargs):
-        super().__init__(app_ref, "5. Pay / Settle Loan", with_bottom_spacer=False, **kwargs)
-        self.loan_id_in = make_input("Loan ID (e.g., 1)", input_filter="int", height=44)
-        self.amount_in = make_input("Payment Amount", input_filter="float", height=44)
-        self.sal_month_in = make_input("Salary Month YYYY-MM (Required)", default=current_ym(), height=44)
+        super().__init__(**kwargs)
+        self.app_ref = app_ref
+
+        root_col = BoxLayout(
+            orientation="vertical",
+            padding=[dp(14), dp(12), dp(14), dp(6)],
+            spacing=dp(6),
+        )
+        set_bg(root_col, BG_DARK)
+
+        top_bar = BoxLayout(size_hint_y=None, height=dp(44), spacing=dp(8))
+        back_btn = make_button("<- Menu", bg_color=BACK_BTN, height=42, bold=True, font_size=13)
+        back_btn.size_hint_x = None
+        back_btn.width = dp(96)
+        back_btn.bind(on_press=lambda _i: self.app_ref.open_screen("menu"))
+
+        top_bar.add_widget(back_btn)
+        top_bar.add_widget(make_label("5. Pay / Settle Loan", font_size=17, bold=True, min_height=42))
+        root_col.add_widget(top_bar)
+
+        self.msg_lbl = make_label("", font_size=12.5, color=OK_COLOR, min_height=22)
+        root_col.add_widget(self.msg_lbl)
+
+        form_box = BoxLayout(orientation="vertical", spacing=dp(6), size_hint_y=None)
+        form_box.bind(minimum_height=form_box.setter("height"))
+
+        self.loan_id_in = make_input("Loan ID (e.g., 1)", input_filter="int", height=42)
+        self.amount_in = make_input("Payment Amount", input_filter="float", height=42)
+        self.sal_month_in = make_input("Salary Month YYYY-MM (Required)", default=current_ym(), height=42)
         pay_btn = make_button("Record Payment", bg_color=SUCCESS_BTN, height=44)
         pay_btn.bind(on_press=self.on_pay)
 
         for w in [self.loan_id_in, self.amount_in, self.sal_month_in, pay_btn]:
-            self.form_box.add_widget(w)
+            form_box.add_widget(w)
+        root_col.add_widget(form_box)
 
         list_hdr = make_label(
             "All Loans (LNT & BRW) — Tap Loan ID above to settle",
             font_size=12,
             color="#FBBF24",
             bold=True,
-            height=24,
+            min_height=24,
         )
-        self.root_col.remove_widget(self.footer_slot)
-        self.root_col.add_widget(list_hdr)
+        root_col.add_widget(list_hdr)
 
         self.loans_box = BoxLayout(orientation="vertical", spacing=dp(5), size_hint_y=None)
         self.loans_box.bind(minimum_height=self.loans_box.setter("height"))
 
         loans_scroll = ScrollView(size_hint=(1, 1), do_scroll_x=False)
         loans_scroll.add_widget(self.loans_box)
-        self.root_col.add_widget(loans_scroll)
-        self.root_col.add_widget(self.footer_slot)
+        root_col.add_widget(loans_scroll)
+        root_col.add_widget(make_footer())
+        self.add_widget(root_col)
+
+    def set_status(self, text, is_error=False):
+        self.msg_lbl.color = ERR_COLOR if is_error else OK_COLOR
+        self.msg_lbl.text = text
+
+    @staticmethod
+    def parse_positive_amount(raw_text):
+        cleaned = (raw_text or "").strip()
+        if not cleaned:
+            raise ValueError("Please enter an amount.")
+        val = float(cleaned)
+        if val <= 0:
+            raise ValueError("Amount must be greater than 0.")
+        return val
 
     def refresh_loans(self):
         self.loans_box.clear_widgets()
@@ -713,7 +779,7 @@ class PayLoanScreen(BaseActionScreen):
             ],
             [0.24, 0.48, 0.28],
             bg_color=get_color_from_hex("#1E293B"),
-            height=30,
+            min_height=30,
         )
 
         for idx, x in enumerate(loan_items):
@@ -737,7 +803,7 @@ class PayLoanScreen(BaseActionScreen):
                 ],
                 [0.24, 0.48, 0.28],
                 bg_color=bg,
-                height=38,
+                min_height=38,
             )
 
     def on_pay(self, _inst):
@@ -774,21 +840,21 @@ class ReportScreen(Screen):
         )
         set_bg(root, BG_DARK)
 
-        top_bar = BoxLayout(size_hint_y=None, height=dp(44), spacing=dp(10))
-        back_btn = make_button("<- Menu", bg_color=BACK_BTN, height=42, bold=True)
+        top_bar = BoxLayout(size_hint_y=None, height=dp(44), spacing=dp(8))
+        back_btn = make_button("<- Menu", bg_color=BACK_BTN, height=42, bold=True, font_size=13)
         back_btn.size_hint_x = None
-        back_btn.width = dp(105)
+        back_btn.width = dp(96)
         back_btn.bind(on_press=lambda _i: self.app_ref.open_screen("menu"))
         top_bar.add_widget(back_btn)
-        top_bar.add_widget(make_label(title_text, font_size=18, bold=True, height=42))
+        top_bar.add_widget(make_label(title_text, font_size=17, bold=True, min_height=42))
         root.add_widget(top_bar)
 
         if self.mode == "summary":
-            ctrl = BoxLayout(size_hint_y=None, height=dp(48), spacing=dp(8))
-            self.month_in = make_input("YYYY-MM", default=current_ym(), height=48)
-            show_btn = make_button("Show", bg_color=PRIMARY_BTN, height=48)
+            ctrl = BoxLayout(size_hint_y=None, height=dp(46), spacing=dp(8))
+            self.month_in = make_input("YYYY-MM", default=current_ym(), height=46)
+            show_btn = make_button("Show", bg_color=PRIMARY_BTN, height=46)
             show_btn.size_hint_x = None
-            show_btn.width = dp(100)
+            show_btn.width = dp(92)
             show_btn.bind(on_press=lambda _i: self.refresh_report())
             ctrl.add_widget(self.month_in)
             ctrl.add_widget(show_btn)
@@ -843,9 +909,9 @@ class ReportScreen(Screen):
             add_table_row(
                 self.content_box,
                 ["[b][color=#93C5FD]Metric[/color][/b]", "[b][color=#93C5FD]Amount[/color][/b]"],
-                [0.62, 0.38],
+                [0.58, 0.42],
                 bg_color=get_color_from_hex("#1E293B"),
-                height=30,
+                min_height=30,
             )
 
             rows = [
@@ -859,7 +925,7 @@ class ReportScreen(Screen):
                 ("[b][color=#F9FAFB]Remaining Balance[/color][/b]", f"[b][color={rem_color}]{rem_bal}[/color][/b]", get_color_from_hex("#1E293B")),
             ]
             for left_txt, right_txt, bg in rows:
-                add_table_row(self.content_box, [left_txt, right_txt], [0.56, 0.44], bg_color=bg, height=32)
+                add_table_row(self.content_box, [left_txt, right_txt], [0.56, 0.44], bg_color=bg, min_height=32)
 
             if sal_items:
                 self.content_box.add_widget(make_markup_label("[b][color=#4ADE80]Salary Installments[/color][/b]", font_size=12.5, pad_y=2))
@@ -873,7 +939,7 @@ class ReportScreen(Screen):
                         ],
                         [0.68, 0.32],
                         bg_color=ROW_CARD_BG,
-                        height=30,
+                        min_height=30,
                     )
 
             if dena_pay_rows:
@@ -884,7 +950,7 @@ class ReportScreen(Screen):
                         [f"[color=#F9FAFB]Loan #{p['loan_id']} ({p['person']})[/color]", f"[b][color=#F87171]{p['amount']}[/color][/b]"],
                         [0.68, 0.32],
                         bg_color=ROW_CARD_BG,
-                        height=30,
+                        min_height=30,
                     )
 
             if paona_ret_rows:
@@ -895,7 +961,7 @@ class ReportScreen(Screen):
                         [f"[color=#F9FAFB]Loan #{r['loan_id']} ({r['person']})[/color]", f"[b][color=#34D399]{r['amount']}[/color][/b]"],
                         [0.68, 0.32],
                         bg_color=ROW_CARD_BG,
-                        height=30,
+                        min_height=30,
                     )
 
         else:
@@ -912,7 +978,7 @@ class ReportScreen(Screen):
                 ],
                 [0.24, 0.50, 0.26],
                 bg_color=get_color_from_hex("#1E293B"),
-                height=32,
+                min_height=32,
             )
 
             type_colors = {
@@ -948,7 +1014,7 @@ class ReportScreen(Screen):
                     ],
                     [0.24, 0.50, 0.26],
                     bg_color=bg,
-                    height=38,
+                    min_height=38,
                 )
 
 
