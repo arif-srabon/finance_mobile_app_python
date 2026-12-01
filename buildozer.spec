@@ -19,7 +19,7 @@ source.include_exts = py,png,jpg,kv,atlas,json
 version = 1.0.0
 
 # (list) Application requirements
-requirements = python3,kivy
+requirements = python3,kivy,sdl2
 
 # (str) Supported orientation (one of landscape, sensorLandscape, portrait or all)
 orientation = portrait
@@ -38,6 +38,9 @@ android.minapi = 21
 
 # (list) Android architectures to build for
 android.archs = arm64-v8a
+
+# (str) Android display cutout mode (default, never, shortEdges, always)
+android.display_cutout = default
 
 # (bool) accept SDK license automatically
 android.accept_sdk_license = True
